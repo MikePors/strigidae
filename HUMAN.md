@@ -98,6 +98,12 @@ Checks only the maintainer can do, such as live verification against real GitHub
   5. `esc` in each picker should cancel quietly; an empty title in the editor should show an error and create nothing.
   6. **Error case:** run `:create` again with the same head as step 2 (a pull request is already open) and, separately, a head branch that has no commits beyond the base (create one with `git branch no-commits main` and push it). The status bar should show GitHub's message. Report the wording.
 
+- [ ] **`:add-label` puts a label on a pull request on GitHub.** The `repository.label` lookup and the `addLabelsToLabelable` mutation have only been tested against the fake client and fixtures.
+  1. In a test repository with a label such as `bug`, open a pull request and run `:add-label bug`. It should ask `Add the label bug to #N?`; `n` sends nothing. Run it again and answer `y`: the status bar says `added the label bug to #N` and the header shows the label; check on github.com.
+  2. Run `:add-label BUG` (other case) and a label with spaces in its name. Report whether GitHub finds the label whatever the case.
+  3. Run `:add-label bug` again: `#N already has the label bug`, no question.
+  4. **Error cases:** `:add-label nope` for a label the repository does not have, and, on a repository where you only have read access, a real label. Report the status bar text for each.
+
 - [ ] **`:edit-pull-request` edits a pull request's title and body on GitHub** (#174). The `updatePullRequest` mutation and the `viewerCanUpdate` field have only been tested against the fake client and fixtures.
   1. Open a test PR you may edit in strig and run `:edit-pull-request`. The editor should open with the title, a blank line, then the body.
   2. Change both, close the editor, and answer `y`. strig should say `Pull request updated` and the Overview should show the new title and description; check both on github.com.

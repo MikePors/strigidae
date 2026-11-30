@@ -447,6 +447,16 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 			return view, nil
 		}
 		return view, view.draftChanged(message)
+	case addLabelReadMessage:
+		if !view.composeMine(message.origin, message.sequence) {
+			return view, nil
+		}
+		return view, view.addLabelRead(message)
+	case addLabelDoneMessage:
+		if !view.owns(message.origin) {
+			return view, nil
+		}
+		return view, view.addLabelDone(message)
 	case commentCheckedMessage:
 		if !view.owns(message.origin) {
 			return view, nil

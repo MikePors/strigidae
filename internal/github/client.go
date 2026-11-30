@@ -59,6 +59,11 @@ type Client interface {
 	// refusal (no permission, a plan without drafts, already a draft) comes
 	// back as an error.
 	ConvertToDraft(ctx context.Context, in DraftStateInput) error
+	// AddLabel puts the repository's label named in.Name on the pull request.
+	// A label the repository does not have yields ErrNotFound; one the pull
+	// request already has changes nothing. GitHub decides by permissions
+	// (labelling needs triage access); a refusal comes back as an error.
+	AddLabel(ctx context.Context, in AddLabelInput) error
 	// StartReview creates the viewer's pending review on in.CommitObjectIdentifier and
 	// returns it. GitHub allows one pending review per user per pull request,
 	// so this fails when one exists; call GetReviewStatus first.

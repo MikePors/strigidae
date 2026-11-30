@@ -487,6 +487,16 @@ type DraftStateInput struct {
 	PullRequestIdentifier string
 }
 
+// AddLabelInput names the pull request AddLabel puts a label on, and the label.
+type AddLabelInput struct {
+	Repository Repository
+	Number     int
+	// PullRequestIdentifier is PullRequest.Identifier.
+	PullRequestIdentifier string
+	// Name is the label's name as the repository spells it.
+	Name string
+}
+
 // UpdatePullRequestInput is what UpdatePullRequest changes: the title and the
 // body, both always sent.
 type UpdatePullRequestInput struct {

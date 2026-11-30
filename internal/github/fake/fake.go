@@ -43,6 +43,7 @@ const (
 	MethodUpdatePullRequest  = "UpdatePullRequest"
 	MethodMarkReadyForReview = "MarkReadyForReview"
 	MethodConvertToDraft     = "ConvertToDraft"
+	MethodAddLabel           = "AddLabel"
 	MethodListBranches       = "ListBranches"
 	MethodCreatePullRequest  = "CreatePullRequest"
 	MethodFileText           = "FileText"
@@ -63,6 +64,8 @@ type Call struct {
 	// Head, Base and Draft are set by CreatePullRequest.
 	Head, Base string
 	Draft      bool
+	// Label is set by AddLabel.
+	Label string
 	// ReviewIdentifier is set by DeleteReview.
 	ReviewIdentifier string
 	// PullRequestIdentifier, Path and Viewed are set by the methods that take them:
@@ -124,6 +127,8 @@ type Client struct {
 	merges         []Merge
 	updates        []github.UpdatePullRequestInput
 	draftChanges   []DraftChange
+	labels         map[github.Repository][]github.Label
+	labelAdditions []LabelAddition
 	branches       map[github.Repository][]github.Branch
 	created        []github.CreatePullRequestInput
 	fileTexts      map[fileTextKey]fileTextEntry
@@ -150,6 +155,7 @@ func New() *Client {
 		injectedErrors: map[string]error{},
 		pending:        map[pullRequestKey]github.PendingReview{},
 		merge:          map[github.Repository]MergeSettings{},
+		labels:         map[github.Repository][]github.Label{},
 		branches:       map[github.Repository][]github.Branch{},
 		fileTexts:      map[fileTextKey]fileTextEntry{},
 		blobTexts:      map[blobTextKey]fileTextEntry{},

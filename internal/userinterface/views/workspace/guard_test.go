@@ -15,7 +15,7 @@ import (
 
 // writeKinds is every kind of write, so a kind added without a row in the
 // tables below fails TestGuardTableCoversEveryKind.
-var writeKinds = []writeKind{writeComment, writeOverviewComment, writeThread, writeReaction, writeOverviewReaction, writeReview, writeMerge, writeDiscard, writePullRequest, writeDraftState}
+var writeKinds = []writeKind{writeComment, writeOverviewComment, writeThread, writeReaction, writeOverviewReaction, writeReview, writeMerge, writeDiscard, writePullRequest, writeDraftState, writeLabel}
 
 // pluginKinds are the guard kinds of the plugin commands: they write nothing,
 // so busy states do not block them.
@@ -45,7 +45,7 @@ func (inliner *inliner) mutations() int {
 		fake.MethodDeleteReview, fake.MethodReplyToThread, fake.MethodAddComment, fake.MethodSubmitReview,
 		fake.MethodMergePullRequest, fake.MethodAddReaction, fake.MethodRemoveReaction,
 		fake.MethodResolveReviewThread, fake.MethodUnresolveReviewThread,
-		fake.MethodUpdatePullRequest, fake.MethodMarkReadyForReview, fake.MethodConvertToDraft,
+		fake.MethodUpdatePullRequest, fake.MethodMarkReadyForReview, fake.MethodConvertToDraft, fake.MethodAddLabel,
 	}
 	count := 0
 	for _, call := range inliner.client.Calls() {
@@ -123,6 +123,7 @@ func guardActions() []guardAction {
 		{":edit-pull-request", writePullRequest, func(*inliner) {}, command("edit-pull-request", "")},
 		{":ready", writeDraftState, func(*inliner) {}, command("ready", "")},
 		{":draft", writeDraftState, func(*inliner) {}, command("draft", "")},
+		{":add-label", writeLabel, func(*inliner) {}, command("add-label", "bug")},
 	}
 }
 
@@ -379,6 +380,16 @@ func readmissions() []readmission {
 			inliner.setDraft(true)
 			inliner.messages = nil
 			inliner.command("ready")
+			return askedYes(inliner)
+		}},
+		{"re-read before :add-label asks", writeLabel, func(inliner *inliner) tea.Cmd {
+			read, _ := inliner.view.Command("add-label", "bug")
+			return read
+		}},
+		{"yes to :add-label", writeLabel, func(inliner *inliner) tea.Cmd {
+			inliner.client.SetLabels(testRepository, []github.Label{{Name: "bug"}})
+			inliner.messages = nil
+			inliner.addLabelCommand("bug")
 			return askedYes(inliner)
 		}},
 		{"yes to a merge", writeMerge, func(inliner *inliner) tea.Cmd {

@@ -83,6 +83,10 @@ func (client blockingClient) ConvertToDraft(ctx context.Context, _ github.DraftS
 	return client.wait(ctx)
 }
 
+func (client blockingClient) AddLabel(ctx context.Context, _ github.AddLabelInput) error {
+	return client.wait(ctx)
+}
+
 func (client blockingClient) UpdateReviewComment(ctx context.Context, _, _ string) (github.ReviewComment, error) {
 	return github.ReviewComment{}, client.wait(ctx)
 }

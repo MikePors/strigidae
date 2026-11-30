@@ -258,6 +258,12 @@ func (workspaceBindings *bindings) entries() []actionEntry {
 			run: func(view *View, _ invocation) tea.Cmd { return view.changeDraftState(true) },
 		},
 		{
+			Action: keys.Action{Name: "add-label", Command: "add-label", Arguments: "<name>", Description: "put one of the repository's labels on the pull request, after a y/N; the name may contain spaces"},
+			level:  levelPullRequest, guard: writeLabel, fresh: freshTarget,
+			check: checkAddLabelArguments,
+			run:   func(view *View, call invocation) tea.Cmd { return view.addLabel(call.arguments) },
+		},
+		{
 			Action: keys.Action{Name: "note", Command: "note", Description: "write a private note on this pull request in $EDITOR; it stays on this computer and is shown on the Overview"},
 			level:  levelPullRequest, guard: useNote,
 			run: func(view *View, _ invocation) tea.Cmd { return view.editNote() },
