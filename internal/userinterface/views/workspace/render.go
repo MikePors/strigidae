@@ -106,6 +106,7 @@ func (view *View) Render(width, height int) string {
 	if view.review.chooser != nil {
 		overlay(rows, view.review.chooser.Render(width, height-headerRows), width, headerRows)
 	}
+	overlay(rows, view.labelling.Render(width, height-headerRows), width, headerRows)
 	return strings.Join(rows, "\n")
 }
 

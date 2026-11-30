@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "labels": {
+        "totalCount": 3,
+        "pageInfo": { "hasNextPage": true, "endCursor": "Y3Vyc29yOnYyOpHOAAAAAg==" },
+        "nodes": [
+          { "id": "LA_kwDOExample01", "name": "bug", "color": "d73a4a" },
+          { "id": "LA_kwDOExample02", "name": "good first issue", "color": "7057ff" }
+        ]
+      }
+    }
+  }
+}

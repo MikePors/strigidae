@@ -44,6 +44,7 @@ The repository's open pull requests (`strig` in a checkout, or `-R owner/name`).
 | `create` | none | `:create` | create a pull request: pick the head and base branches, write the title and body in $EDITOR, then confirm with y/N |
 | `create-draft` | none | `:create-draft` | create a draft pull request the same way, without the y/N |
 | `copy-url` | none | `:copy-url` | copy the URL of the pull request under the cursor to the clipboard |
+| `add-label` | none | `:add-label` | add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `mark` | none | `:mark` | give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark |
 | `unmark` | none | `:unmark` | remove the private mark from the pull request under the cursor |
 | `sort` | none | `:sort` | sort the tab's loaded rows in strig: by number, title, author, created, updated, review, checks, comments or draft, ascending unless `desc` follows; `:sort default` goes back to GitHub's order |
@@ -59,6 +60,7 @@ The tabs of sections (`strig` outside a checkout, or with no GitHub remote).
 | `next-section` | `]` |  | next section |
 | `previous-section` | `[` |  | previous section |
 | `copy-url` | none | `:copy-url` | copy the URL of the pull request under the cursor to the clipboard |
+| `add-label` | none | `:add-label` | add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `mark` | none | `:mark` | give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark |
 | `unmark` | none | `:unmark` | remove the private mark from the pull request under the cursor |
 | `sort` | none | `:sort` | sort the tab's loaded rows in strig: by number, title, author, created, updated, review, checks, comments or draft, ascending unless `desc` follows; `:sort default` goes back to GitHub's order |
@@ -100,6 +102,7 @@ An open pull request: Overview, Files and Comments panes, and the diff.
 | `edit-pull-request` | none | `:edit-pull-request` | edit the title and body in $EDITOR, then confirm with y/N |
 | `ready` | none | `:ready` | mark the pull request ready for review, after a y/N |
 | `draft` | none | `:draft` | convert the pull request back to a draft, after a y/N |
+| `add-label` | none | `:add-label` | add a label to the pull request, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `note` | none | `:note` | write a private note on this pull request in $EDITOR; it stays on this computer and is shown on the Overview |
 | `note-delete` | none | `:note-delete` | delete this pull request's private note, after a y/N |
 | `checks` | none | `:checks` | list the head commit's checks, failing first; enter opens the selected check in the browser |

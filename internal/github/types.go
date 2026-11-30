@@ -64,7 +64,10 @@ type PullRequest struct {
 
 // Label is a repository label.
 type Label struct {
-	Name string
+	// Identifier is the GraphQL node ID that AddLabels needs. Only ListLabels
+	// fills it in; the labels of a PullRequestDetail do not have one.
+	Identifier string
+	Name       string
 	// Color is a hex RGB value without the leading "#".
 	Color string
 }
@@ -485,6 +488,16 @@ type DraftStateInput struct {
 	Number     int
 	// PullRequestIdentifier is PullRequest.Identifier.
 	PullRequestIdentifier string
+}
+
+// AddLabelsInput names the pull request AddLabels puts labels on.
+type AddLabelsInput struct {
+	Repository Repository
+	Number     int
+	// PullRequestIdentifier is PullRequest.Identifier.
+	PullRequestIdentifier string
+	// LabelIdentifiers are Label.Identifier values from ListLabels.
+	LabelIdentifiers []string
 }
 
 // UpdatePullRequestInput is what UpdatePullRequest changes: the title and the

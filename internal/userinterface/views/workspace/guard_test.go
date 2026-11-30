@@ -15,7 +15,7 @@ import (
 
 // writeKinds is every kind of write, so a kind added without a row in the
 // tables below fails TestGuardTableCoversEveryKind.
-var writeKinds = []writeKind{writeComment, writeOverviewComment, writeThread, writeReaction, writeOverviewReaction, writeReview, writeMerge, writeDiscard, writePullRequest, writeDraftState}
+var writeKinds = []writeKind{writeComment, writeOverviewComment, writeThread, writeReaction, writeOverviewReaction, writeReview, writeMerge, writeDiscard, writePullRequest, writeDraftState, writeLabel}
 
 // pluginKinds are the guard kinds of the plugin commands: they write nothing,
 // so busy states do not block them.
@@ -123,6 +123,7 @@ func guardActions() []guardAction {
 		{":edit-pull-request", writePullRequest, func(*inliner) {}, command("edit-pull-request", "")},
 		{":ready", writeDraftState, func(*inliner) {}, command("ready", "")},
 		{":draft", writeDraftState, func(*inliner) {}, command("draft", "")},
+		{":add-label", writeLabel, func(*inliner) {}, command("add-label", "")},
 	}
 }
 

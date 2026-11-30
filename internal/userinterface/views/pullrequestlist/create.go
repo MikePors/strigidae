@@ -3,10 +3,8 @@ package pullrequestlist
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/MikePors/strigidae/internal/editor"
 	"github.com/MikePors/strigidae/internal/github"
@@ -70,7 +68,7 @@ type (
 // Commands lists the command names of the pull request list, for the shell to
 // tell a command another view owns from a word that is no command at all.
 func Commands() []string {
-	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandMark, commandUnmark, commandSort}
+	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandAddLabel, commandMark, commandUnmark, commandSort}
 }
 
 // CommandNames implements userinterface.CommandLister.
@@ -85,6 +83,8 @@ func (view *View) Command(name, arguments string) (tea.Cmd, bool) {
 		return view.startCreate(true), true
 	case commandCopyURL:
 		return view.copyURL(), true
+	case commandAddLabel:
+		return view.addLabel(arguments), true
 	case commandMark:
 		return view.mark(arguments), true
 	case commandUnmark:
@@ -95,9 +95,11 @@ func (view *View) Command(name, arguments string) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// CapturesKeys implements userinterface.KeyCapturer: an open branch picker
-// owns the keyboard.
-func (view *View) CapturesKeys() bool { return view.creating != nil && view.creating.picker != nil }
+// CapturesKeys implements userinterface.KeyCapturer: an open branch or label
+// picker owns the keyboard.
+func (view *View) CapturesKeys() bool {
+	return (view.creating != nil && view.creating.picker != nil) || view.labelling.CapturesKeys()
+}
 
 // startCreate loads the branches; the head picker opens when they arrive. A
 // second command while one is running replaces it.
@@ -286,32 +288,12 @@ func (view *View) pullRequestCreated(message pullRequestCreatedMessage) tea.Cmd 
 	)
 }
 
-// overlayPicker draws the open branch picker over the list.
+// overlayPicker draws the open branch or label picker over the list, below the
+// tab bar.
 func (view *View) overlayPicker(screen string, width, height int) string {
-	if view.creating == nil || view.creating.picker == nil {
-		return screen
+	box := view.labelling.Render(width, height-1)
+	if view.creating != nil && view.creating.picker != nil {
+		box = view.creating.picker.Render(width, height-1)
 	}
-	box := view.creating.picker.Render(width, height-1)
-	if box == "" {
-		return screen
-	}
-	rows := strings.Split(screen, "\n")
-	for len(rows) < height { // a short or empty list leaves rows the picker must still draw over
-		rows = append(rows, "")
-	}
-	boxLines := strings.Split(box, "\n")
-	boxWidth := ansi.StringWidth(boxLines[0])
-	column := max(0, (width-boxWidth)/2)
-	for i, line := range boxLines {
-		row := 1 + i // below the tab bar
-		if row >= len(rows) {
-			break
-		}
-		base := rows[row]
-		if gap := width - ansi.StringWidth(base); gap > 0 {
-			base += strings.Repeat(" ", gap)
-		}
-		rows[row] = ansi.Cut(base, 0, column) + line + ansi.Cut(base, column+boxWidth, width)
-	}
-	return strings.Join(rows, "\n")
+	return picker.Overlay(screen, box, width, height, 1)
 }

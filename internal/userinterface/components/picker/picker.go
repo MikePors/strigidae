@@ -204,3 +204,31 @@ func pad(text string, width int) string {
 	}
 	return text
 }
+
+// Overlay draws box, centred horizontally, over screen from row first (the
+// top row is 0). A screen shorter than height is padded, so a box over an
+// empty list is still drawn; rows that would fall below height are dropped.
+func Overlay(screen, box string, width, height, first int) string {
+	if box == "" {
+		return screen
+	}
+	rows := strings.Split(screen, "\n")
+	for len(rows) < height {
+		rows = append(rows, "")
+	}
+	boxLines := strings.Split(box, "\n")
+	boxWidth := ansi.StringWidth(boxLines[0])
+	column := max(0, (width-boxWidth)/2)
+	for i, line := range boxLines {
+		row := first + i
+		if row >= len(rows) {
+			break
+		}
+		base := rows[row]
+		if gap := width - ansi.StringWidth(base); gap > 0 {
+			base += strings.Repeat(" ", gap)
+		}
+		rows[row] = ansi.Cut(base, 0, column) + line + ansi.Cut(base, column+boxWidth, width)
+	}
+	return strings.Join(rows, "\n")
+}
