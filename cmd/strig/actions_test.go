@@ -17,6 +17,7 @@ var sharedActionNames = map[string]bool{
 	"next-tab":         true, // dashboard and pull request list: next tab
 	"previous-tab":     true,
 	"copy-url":         true, // workspace, dashboard and list: copy the pull request's URL
+	"add-label":        true, // workspace, dashboard and list: add a label to the pull request
 	"mark":             true, // dashboard and list: mark the pull request under the cursor
 	"unmark":           true,
 	"sort":             true, // dashboard and list: sort the tab's loaded rows

@@ -16,6 +16,7 @@ import (
 	"github.com/MikePors/strigidae/internal/options"
 	"github.com/MikePors/strigidae/internal/pullrequestmarks"
 	"github.com/MikePors/strigidae/internal/userinterface"
+	"github.com/MikePors/strigidae/internal/userinterface/components/addlabel"
 	"github.com/MikePors/strigidae/internal/userinterface/components/pullrequestrows"
 	"github.com/MikePors/strigidae/internal/userinterface/components/scroll"
 	"github.com/MikePors/strigidae/internal/userinterface/components/search"
@@ -121,8 +122,9 @@ type View struct {
 
 	currentBranch  string
 	edit           workspace.EditFunction
-	createSequence int         // numbers every :create flow and is never reused
-	creating       *createFlow // the :create or :create-draft in progress, if any
+	createSequence int            // numbers every :create flow and is never reused
+	creating       *createFlow    // the :create or :create-draft in progress, if any
+	labelling      *addlabel.Flow // the :add-label in progress or last run, if any
 
 	tabs          []tab
 	active        int
@@ -144,6 +146,7 @@ func (listBindings *bindings) actions() []keys.Action {
 		{Name: commandCreate, Command: commandCreate, Description: "create a pull request: pick the head and base branches, write the title and body in $EDITOR, then confirm with y/N"},
 		{Name: commandCreateDraft, Command: commandCreateDraft, Description: "create a draft pull request the same way, without the y/N"},
 		{Name: commandCopyURL, Command: commandCopyURL, Description: "copy the URL of the pull request under the cursor to the clipboard"},
+		{Name: commandAddLabel, Command: commandAddLabel, Arguments: "[name]", Description: "add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels"},
 		{Name: commandMark, Command: commandMark, Arguments: "<text>", Description: "give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark"},
 		{Name: commandUnmark, Command: commandUnmark, Description: "remove the private mark from the pull request under the cursor"},
 		{Name: commandSort, Command: commandSort, Arguments: pullrequestrows.SortArguments, Description: pullrequestrows.SortDescription},
@@ -240,7 +243,7 @@ func (view *View) current() *tab { return &view.tabs[view.active] }
 // Loading implements userinterface.Loader.
 func (view *View) Loading() bool {
 	current := view.current()
-	return current.loading || current.loadingMore || (view.creating != nil && view.creating.loading)
+	return current.loading || current.loadingMore || (view.creating != nil && view.creating.loading) || view.labelling.Loading()
 }
 
 // Title implements userinterface.View.
@@ -356,7 +359,14 @@ func (view *View) Update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		return view, view.createEdited(message)
 	case pullRequestCreatedMessage:
 		return view, view.pullRequestCreated(message)
+	case addlabel.LoadedMessage:
+		return view, view.labelling.Loaded(message)
+	case addlabel.CheckedMessage:
+		return view, view.labelling.Checked(message)
 	case tea.KeyPressMsg:
+		if view.labelling.CapturesKeys() {
+			return view, view.labelling.Key(message)
+		}
 		if view.CapturesKeys() {
 			return view, view.createKey(message)
 		}
@@ -546,6 +556,7 @@ func (view *View) openSelected() tea.Cmd {
 
 // openPullRequest pushes the workspace for one pull request.
 func (view *View) openPullRequest(number int) tea.Cmd {
+	view.labelling = nil // a run that finishes under the pull request would ask over it
 	return userinterface.Push(workspace.New(view.client, view.repository, number,
 		workspace.WithTheme(view.theme),
 		workspace.WithClock(view.now),

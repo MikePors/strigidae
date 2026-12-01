@@ -125,6 +125,8 @@ type Client struct {
 	updates        []github.UpdatePullRequestInput
 	draftChanges   []DraftChange
 	branches       map[github.Repository][]github.Branch
+	labels         map[github.Repository][]github.Label
+	labelAdditions []LabelAddition
 	created        []github.CreatePullRequestInput
 	fileTexts      map[fileTextKey]fileTextEntry
 	blobTexts      map[blobTextKey]fileTextEntry
@@ -151,6 +153,7 @@ func New() *Client {
 		pending:        map[pullRequestKey]github.PendingReview{},
 		merge:          map[github.Repository]MergeSettings{},
 		branches:       map[github.Repository][]github.Branch{},
+		labels:         map[github.Repository][]github.Label{},
 		fileTexts:      map[fileTextKey]fileTextEntry{},
 		blobTexts:      map[blobTextKey]fileTextEntry{},
 	}

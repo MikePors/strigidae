@@ -19,6 +19,7 @@ import (
 	"github.com/MikePors/strigidae/internal/options"
 	"github.com/MikePors/strigidae/internal/pullrequestmarks"
 	"github.com/MikePors/strigidae/internal/userinterface"
+	"github.com/MikePors/strigidae/internal/userinterface/components/addlabel"
 	"github.com/MikePors/strigidae/internal/userinterface/components/pullrequestrows"
 	"github.com/MikePors/strigidae/internal/userinterface/components/scroll"
 	"github.com/MikePors/strigidae/internal/userinterface/components/search"
@@ -110,6 +111,8 @@ type View struct {
 
 	tabs   []tab
 	active int
+	// labelling is the :add-label in progress or last run, if any.
+	labelling *addlabel.Flow
 	// height is the space Render was last given; it is the only source of the
 	// list height that paging uses.
 	height int
@@ -129,6 +132,7 @@ func (dashboardBindings *bindings) actions() []keys.Action {
 		{Name: "next-section", Binding: &dashboardBindings.nextSection},
 		{Name: "previous-section", Binding: &dashboardBindings.previousSection},
 		{Name: commandCopyURL, Command: commandCopyURL, Description: "copy the URL of the pull request under the cursor to the clipboard"},
+		{Name: commandAddLabel, Command: commandAddLabel, Arguments: "[name]", Description: "add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels"},
 		{Name: commandMark, Command: commandMark, Arguments: "<text>", Description: "give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark"},
 		{Name: commandUnmark, Command: commandUnmark, Description: "remove the private mark from the pull request under the cursor"},
 		{Name: commandSort, Command: commandSort, Arguments: pullrequestrows.SortArguments, Description: pullrequestrows.SortDescription},
@@ -204,8 +208,15 @@ func searchQuery(configured config.Section) string {
 	return configured.Query + " sort:" + string(configured.Sort) + "-" + string(configured.Order)
 }
 
+// CapturesKeys implements userinterface.KeyCapturer: an open label picker owns
+// the keyboard.
+func (view *View) CapturesKeys() bool { return view.labelling.CapturesKeys() }
+
 // Loading implements userinterface.Loader.
 func (view *View) Loading() bool {
+	if view.labelling.Loading() {
+		return true
+	}
 	if len(view.tabs) == 0 {
 		return false
 	}
@@ -328,6 +339,12 @@ func (view *View) Update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		view.theme = message.Theme
 	case sectionLoadedMessage:
 		view.loaded(message)
+	case addlabel.LoadedMessage:
+		return view, view.labelling.Loaded(message)
+	case addlabel.CheckedMessage:
+		return view, view.labelling.Checked(message)
+	case tea.KeyPressMsg:
+		return view, view.labelling.Key(message)
 	case userinterface.PromptResultMessage:
 		if len(view.tabs) > 0 {
 			current := &view.tabs[view.active]
@@ -473,6 +490,7 @@ func (view *View) openSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
+	view.labelling = nil // a run that finishes under the pull request would ask over it
 	return userinterface.Push(workspace.New(view.client, pullRequest.Repository, pullRequest.Number,
 		workspace.WithTheme(view.theme),
 		workspace.WithClock(view.now),

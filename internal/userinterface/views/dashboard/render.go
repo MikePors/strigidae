@@ -7,6 +7,7 @@ import (
 
 	"github.com/MikePors/strigidae/internal/pullrequestmarks"
 
+	"github.com/MikePors/strigidae/internal/userinterface/components/picker"
 	"github.com/MikePors/strigidae/internal/userinterface/components/pullrequestrows"
 	"github.com/MikePors/strigidae/internal/userinterface/components/tabbar"
 	"github.com/MikePors/strigidae/internal/userinterface/terminaltext"
@@ -42,7 +43,7 @@ func (view *View) Render(width, height int) string {
 	for _, entry := range lines[current.window.Top():end] {
 		out = append(out, view.drawLine(table, layout, current, entry, selectedIndex, width))
 	}
-	return clip(strings.Join(out, "\n"), width, height)
+	return picker.Overlay(clip(strings.Join(out, "\n"), width, height), view.labelling.Render(width, height-1), width, height, 1)
 }
 
 // tabBar draws the tab names.

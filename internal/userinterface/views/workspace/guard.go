@@ -38,6 +38,8 @@ const (
 	writePullRequest
 	// writeDraftState: `:ready`, `:draft`. It needs no diff.
 	writeDraftState
+	// writeLabel: `:add-label`. It needs no diff.
+	writeLabel
 	// useNote: `:note` and `:note-delete` write nothing to GitHub (the note is
 	// private and kept by strig), so nothing blocks them but a pull request
 	// that has not loaded.
@@ -81,6 +83,7 @@ var guardTable = map[writeKind]guardRule{
 	writeDiscard:          {busy: allBusy},
 	writePullRequest:      {busy: allBusy},
 	writeDraftState:       {busy: allBusy},
+	writeLabel:            {busy: allBusy},
 
 	useNote:              {},
 	usePluginLines:       {needsDiff: true},

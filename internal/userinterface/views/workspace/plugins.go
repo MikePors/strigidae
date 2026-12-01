@@ -186,7 +186,7 @@ func (view *View) PluginsMayRun(name string) bool {
 // command line during a line selection, so a `lines` plugin can use it. With
 // no such plugin configured the selection ignores ":" as it always did.
 func (view *View) KeepsCommandLine() bool {
-	return view.visualActive() && view.picker == nil && view.review.chooser == nil && view.hasLinesPlugin()
+	return view.visualActive() && view.picker == nil && view.review.chooser == nil && !view.labelling.CapturesKeys() && view.hasLinesPlugin()
 }
 
 func (view *View) hasLinesPlugin() bool {

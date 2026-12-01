@@ -16,6 +16,7 @@ import (
 	"github.com/MikePors/strigidae/internal/options"
 	"github.com/MikePors/strigidae/internal/pullrequestnotes"
 	"github.com/MikePors/strigidae/internal/userinterface"
+	"github.com/MikePors/strigidae/internal/userinterface/components/addlabel"
 	"github.com/MikePors/strigidae/internal/userinterface/components/markdown"
 	"github.com/MikePors/strigidae/internal/userinterface/components/picker"
 	"github.com/MikePors/strigidae/internal/userinterface/components/scroll"
@@ -169,8 +170,11 @@ type View struct {
 	detailErr      error
 	overview       overview
 	picker         *picker.Model // non-nil while the file picker is open
-	review         reviewFlow    // submitting a review (see review.go)
-	merge          mergeFlow     // merging the pull request (see merge.go)
+	// labelling is the :add-label in progress or last run, if any; it has its
+	// own picker, which owns the keyboard while it is open.
+	labelling *addlabel.Flow
+	review    reviewFlow // submitting a review (see review.go)
+	merge     mergeFlow  // merging the pull request (see merge.go)
 	// pickerItems are the paths the picker was built from; a choice is
 	// resolved by path because a refresh may replace the file list meanwhile.
 	pickerItems []string
@@ -245,13 +249,14 @@ func (view *View) Title() string { return fmt.Sprintf("#%d", view.number) }
 
 // Loading implements userinterface.Loader.
 func (view *View) Loading() bool {
-	return view.pullRequestPending || view.diffPending || view.threadPending || view.review.submitting || view.merge.merging
+	return view.pullRequestPending || view.diffPending || view.threadPending || view.review.submitting || view.merge.merging || view.labelling.Loading()
 }
 
 // CapturesKeys implements userinterface.KeyCapturer: the file picker, the verdict
-// chooser and a visual-line selection own the keyboard while they are open.
+// chooser, the label picker and a visual-line selection own the keyboard while
+// they are open.
 func (view *View) CapturesKeys() bool {
-	return view.picker != nil || view.review.chooser != nil || view.visualActive()
+	return view.picker != nil || view.review.chooser != nil || view.labelling.CapturesKeys() || view.visualActive()
 }
 
 // visualActive reports whether a line selection is open.
@@ -277,7 +282,7 @@ func (view *View) ShortHelp() []key.Binding {
 // FullHelp implements userinterface.View. It also registers every multi-key sequence the
 // workspace and its file pane react to.
 func (view *View) FullHelp() [][]key.Binding {
-	if view.visualActive() {
+	if view.visualActive() && !view.labelling.CapturesKeys() {
 		return [][]key.Binding{view.CapturedBindings()}
 	}
 	if view.mode == contentComments {
@@ -447,6 +452,20 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 			return view, nil
 		}
 		return view, view.draftChanged(message)
+	case addlabel.LoadedMessage:
+		return view, view.labelling.Loaded(message)
+	case addlabel.CheckedMessage:
+		return view, view.labelling.Checked(message)
+	case addlabel.StaleMessage:
+		if message.Owner != view {
+			return view, nil
+		}
+		return view, view.reloadPullRequest() // the label is already on it
+	case addlabel.WrittenMessage:
+		if message.Owner != view {
+			return view, nil
+		}
+		return view, view.labelWritten(message)
 	case commentCheckedMessage:
 		if !view.owns(message.origin) {
 			return view, nil
@@ -478,6 +497,11 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		}
 		return view, view.handleKey(message)
 	case tea.KeyPressMsg:
+		// The label picker is drawn over everything else, so it takes the keys
+		// first.
+		if view.labelling.CapturesKeys() {
+			return view, view.labelling.Key(message)
+		}
 		if view.visualActive() {
 			return view, view.visualKey(keys.Message{Sequence: message.String()})
 		}
