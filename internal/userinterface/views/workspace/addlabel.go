@@ -10,7 +10,9 @@ import (
 // :add-label loads the repository's labels, takes the one named or one picked
 // from a list, asks y/N and adds it (see the addlabel package). Here the yes
 // is a write in flight, so the guard's busy states apply to it like to any
-// other write, and the pull request is read again when it is done.
+// other write (also once the pull request has been read, before the question),
+// and the pull request is read again before the question, after the yes and
+// when it is done.
 
 // addLabel starts the flow for the loaded pull request. A second command while
 // one is running replaces it.
@@ -22,6 +24,7 @@ func (view *View) addLabel(arguments string) tea.Cmd {
 		addlabel.Options{
 			Owner: view, Client: view.client, Timeouts: view.timeouts, Theme: view.theme,
 			Agreed: func(write tea.Cmd) tea.Cmd { return view.agreed(writeLabel, write) },
+			Busy:   func() tea.Cmd { return view.guardState().busy(writeLabel) },
 		},
 		addlabel.Target{Repository: view.repository, Number: view.number, PullRequestIdentifier: view.detail.Identifier},
 		arguments,

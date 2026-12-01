@@ -71,3 +71,52 @@ func TestListLabelsPagesAndRefusesUnknownRepositories(test *testing.T) {
 		test.Errorf("err = %v, want ErrNotFound", err)
 	}
 }
+
+func TestListLabelsOfAKnownRepositoryWithoutLabelsIsEmpty(test *testing.T) {
+	repository := github.Repository{Owner: "acme", Name: "widgets"}
+	client := New()
+	client.SetPullRequest(github.PullRequestDetail{PullRequest: github.PullRequest{Repository: repository, Number: 1}})
+	page, err := client.ListLabels(context.Background(), repository, github.PageRequest{})
+	if err != nil || len(page.Items) != 0 || page.HasMore() {
+		test.Errorf("page = %+v, err = %v; GitHub answers an empty list for a repository without labels", page, err)
+	}
+	other := New()
+	other.SetPullRequests(repository, nil)
+	if page, err := other.ListLabels(context.Background(), repository, github.PageRequest{}); err != nil || len(page.Items) != 0 {
+		test.Errorf("page = %+v, err = %v for a repository with a pull request list", page, err)
+	}
+}
+
+func TestListLabelsKnowsARepositoryFromSearchResultsAndPendingReviews(test *testing.T) {
+	repository := github.Repository{Owner: "acme", Name: "widgets"}
+	searched := New()
+	searched.SetSearchResults("review-requested:@me", []github.PullRequest{{Repository: repository, Number: 7}})
+	pending := New()
+	pending.SetPendingReview(repository, 3, &github.PendingReview{})
+	for name, client := range map[string]*Client{"search results": searched, "a pending review": pending} {
+		if page, err := client.ListLabels(context.Background(), repository, github.PageRequest{}); err != nil || len(page.Items) != 0 {
+			test.Errorf("%s: page = %+v, err = %v", name, page, err)
+		}
+	}
+	other := github.Repository{Owner: "acme", Name: "other"}
+	if _, err := searched.ListLabels(context.Background(), other, github.PageRequest{}); !errors.Is(err, github.ErrNotFound) {
+		test.Errorf("an unknown repository: err = %v, want not found", err)
+	}
+}
+
+func TestAddLabelsDoesNotDuplicateALabelByCase(test *testing.T) {
+	repository := github.Repository{Owner: "acme", Name: "widgets"}
+	client := New()
+	client.SetPullRequest(github.PullRequestDetail{
+		PullRequest: github.PullRequest{Repository: repository, Number: 1, Identifier: "PR_1"},
+		Labels:      []github.Label{{Name: "Bug"}},
+	})
+	client.SetLabels(repository, []github.Label{{Identifier: "LA_bug", Name: "bug"}})
+	if err := client.AddLabels(context.Background(), github.AddLabelsInput{Repository: repository, Number: 1, PullRequestIdentifier: "PR_1", LabelIdentifiers: []string{"LA_bug"}}); err != nil {
+		test.Fatal(err)
+	}
+	detail, err := client.GetPullRequest(context.Background(), repository, 1)
+	if err != nil || len(detail.Labels) != 1 {
+		test.Errorf("labels = %+v, err = %v; the same label in another case was added twice", detail.Labels, err)
+	}
+}

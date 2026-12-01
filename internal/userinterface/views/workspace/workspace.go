@@ -282,7 +282,7 @@ func (view *View) ShortHelp() []key.Binding {
 // FullHelp implements userinterface.View. It also registers every multi-key sequence the
 // workspace and its file pane react to.
 func (view *View) FullHelp() [][]key.Binding {
-	if view.visualActive() {
+	if view.visualActive() && !view.labelling.CapturesKeys() {
 		return [][]key.Binding{view.CapturedBindings()}
 	}
 	if view.mode == contentComments {
@@ -454,6 +454,13 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		return view, view.draftChanged(message)
 	case addlabel.LoadedMessage:
 		return view, view.labelling.Loaded(message)
+	case addlabel.CheckedMessage:
+		return view, view.labelling.Checked(message)
+	case addlabel.StaleMessage:
+		if message.Owner != view {
+			return view, nil
+		}
+		return view, view.reloadPullRequest() // the label is already on it
 	case addlabel.WrittenMessage:
 		if message.Owner != view {
 			return view, nil
@@ -490,14 +497,16 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		}
 		return view, view.handleKey(message)
 	case tea.KeyPressMsg:
+		// The label picker is drawn over everything else, so it takes the keys
+		// first.
+		if view.labelling.CapturesKeys() {
+			return view, view.labelling.Key(message)
+		}
 		if view.visualActive() {
 			return view, view.visualKey(keys.Message{Sequence: message.String()})
 		}
 		if view.review.chooser != nil {
 			return view, view.review.chooserKey(message, view.reviewEnvironment())
-		}
-		if view.labelling.CapturesKeys() {
-			return view, view.labelling.Key(message)
 		}
 		if view.picker != nil {
 			return view, view.pickerKey(message)

@@ -231,7 +231,9 @@ func (view *View) startVisual() tea.Cmd {
 
 // CapturedBindings implements userinterface.CapturedKeyBindings.
 func (view *View) CapturedBindings() []key.Binding {
-	if !view.visualActive() {
+	// The label picker is drawn on top of a selection and takes the raw keys, so
+	// the shell must not turn them into the selection's matched keys.
+	if !view.visualActive() || view.labelling.CapturesKeys() {
 		return nil
 	}
 	return []key.Binding{

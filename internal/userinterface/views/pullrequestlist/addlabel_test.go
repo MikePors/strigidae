@@ -103,6 +103,25 @@ func TestAddLabelByNameActsOnTheRowUnderTheCursor(test *testing.T) {
 	}
 }
 
+func TestAddLabelRefusesALabelThePullRequestHas(test *testing.T) {
+	view, client := labelView(test, 3)
+	press(view, "j") // #2
+	pullRequest := makePullRequests(3)[1]
+	pullRequest.Identifier = "PR_c"
+	client.SetPullRequest(github.PullRequestDetail{PullRequest: pullRequest, Labels: []github.Label{{Name: "Bug"}}})
+	command, _ := view.Command("add-label", "bug")
+	result := settle(view, command)
+	if result.confirmation != nil {
+		test.Error("asked about a label the pull request has")
+	}
+	if diff := cmp.Diff([]string{`acme/widgets#2 already has the label "bug"`}, result.infos); diff != "" {
+		test.Errorf("notices (-want +got):\n%s", diff)
+	}
+	if len(client.LabelAdditions()) != 0 || view.Loading() {
+		test.Error("something was written, or the view still loads")
+	}
+}
+
 func TestAddLabelPicker(test *testing.T) {
 	view, client := labelView(test, 2)
 	result := settle(view, mustCommand(test, view, ""))
@@ -171,4 +190,46 @@ func mustCommand(test *testing.T, view *View, arguments string) tea.Cmd {
 		test.Fatalf("add-label handled=%v command=%v", handled, command)
 	}
 	return command
+}
+
+func TestTheLabelPickerIsDrawnWhereTheKeysGo(test *testing.T) {
+	harness := newCreateHarness(test, "feat/b", "Title")
+	harness.client.SetLabels(testRepository, testLabels)
+	harness.command(test, "create") // the head picker is open
+	settle(harness.view, labelCommand(test, harness.view, ""))
+	if !harness.view.labelling.CapturesKeys() || harness.view.creating.picker == nil {
+		test.Fatal("both pickers should be open")
+	}
+	if screen := ansi.Strip(harness.view.Render(80, 20)); !strings.Contains(screen, "Add label") {
+		test.Errorf("the label picker takes the keys but is not drawn:\n%s", screen)
+	}
+	escape(harness.view)
+	if harness.view.labelling.CapturesKeys() || harness.view.creating.picker == nil {
+		test.Error("esc should close only the label picker")
+	}
+	if screen := ansi.Strip(harness.view.Render(80, 20)); strings.Contains(screen, "Add label") {
+		test.Errorf("the closed label picker is still drawn:\n%s", screen)
+	}
+}
+
+func labelCommand(test *testing.T, view *View, arguments string) tea.Cmd {
+	test.Helper()
+	command, handled := view.Command("add-label", arguments)
+	if !handled || command == nil {
+		test.Fatalf("add-label handled=%v command=%v", handled, command)
+	}
+	return command
+}
+
+func TestOpeningAPullRequestAbandonsALabelRunInFlight(test *testing.T) {
+	view, client := labelView(test, 2)
+	command := labelCommand(test, view, "")
+	press(view, "enter") // opens the workspace, which covers the list
+	result := settle(view, command)
+	if result.confirmation != nil || view.CapturesKeys() || view.Loading() {
+		test.Errorf("a run that finished under the workspace asked or opened a picker: %+v", result)
+	}
+	if len(client.LabelAdditions()) != 0 {
+		test.Error("something was written")
+	}
 }

@@ -291,8 +291,9 @@ func (view *View) pullRequestCreated(message pullRequestCreatedMessage) tea.Cmd 
 // overlayPicker draws the open branch or label picker over the list, below the
 // tab bar.
 func (view *View) overlayPicker(screen string, width, height int) string {
+	// The label picker takes the keys first (see Update), so it is the one drawn.
 	box := view.labelling.Render(width, height-1)
-	if view.creating != nil && view.creating.picker != nil {
+	if box == "" && view.creating != nil && view.creating.picker != nil {
 		box = view.creating.picker.Render(width, height-1)
 	}
 	return picker.Overlay(screen, box, width, height, 1)

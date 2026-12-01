@@ -119,6 +119,24 @@ func TestAddLabelActsOnTheRowUnderTheCursorInItsOwnRepository(test *testing.T) {
 
 func diffStrings(got, want []string) string { return cmp.Diff(want, got) }
 
+func TestAddLabelRefusesALabelThePullRequestHas(test *testing.T) {
+	view, client := labelledView(test)
+	press(view, "j") // acme/gadgets#7
+	other := pullRequest("acme/gadgets", 7, "Another repository", 3*time.Hour)
+	other.Identifier = "PR_7"
+	client.SetPullRequest(github.PullRequestDetail{PullRequest: other, Labels: []github.Label{{Name: "Bug"}}})
+	result := run(view, addLabelCommand(test, view, "bug"))
+	if result.confirmation != nil {
+		test.Error("asked about a label the pull request has")
+	}
+	if diff := cmp.Diff([]string{`acme/gadgets#7 already has the label "bug"`}, result.infos); diff != "" {
+		test.Errorf("notices (-want +got):\n%s", diff)
+	}
+	if len(client.LabelAdditions()) != 0 || view.Loading() {
+		test.Error("something was written, or the view still loads")
+	}
+}
+
 func TestAddLabelPicker(test *testing.T) {
 	view, client := labelledView(test)
 	command := addLabelCommand(test, view, "")
@@ -197,4 +215,17 @@ func loadedViewWithoutRows(test *testing.T) (*View, *fake.Client) {
 	view := newView(client, tabs, nil)
 	settle(view, view.Init())
 	return view, client
+}
+
+func TestOpeningAPullRequestAbandonsALabelRunInFlight(test *testing.T) {
+	view, client := labelledView(test)
+	command := addLabelCommand(test, view, "")
+	press(view, "enter") // opens the workspace, which covers the dashboard
+	result := run(view, command)
+	if result.confirmation != nil || view.CapturesKeys() || view.Loading() {
+		test.Errorf("a run that finished under the workspace asked or opened a picker: %+v", result)
+	}
+	if len(client.LabelAdditions()) != 0 {
+		test.Error("something was written")
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/MikePors/strigidae/internal/github"
 )
@@ -24,7 +25,8 @@ type LabelAddition struct {
 }
 
 // SetLabels sets the labels ListLabels returns for the repository, in the
-// given order. A repository with none set answers ErrNotFound.
+// given order. A repository with none set answers an empty list when the fake
+// knows the repository (see knowsRepository), and ErrNotFound otherwise.
 func (client *Client) SetLabels(repository github.Repository, labels []github.Label) {
 	client.mutex.Lock()
 	defer client.mutex.Unlock()
@@ -46,10 +48,10 @@ func (client *Client) ListLabels(ctx context.Context, repository github.Reposito
 		return github.Page[github.Label]{}, err
 	}
 	labels, ok := client.labels[repository]
-	if !ok {
+	if !ok && !client.knowsRepository(repository) {
 		return github.Page[github.Label]{}, fmt.Errorf("list labels of %s: %w", repository, github.ErrNotFound)
 	}
-	return paginate(labels, pageRequest)
+	return paginate(labels, pageRequest) // a repository without labels has an empty list
 }
 
 // AddLabels implements github.Client. Like GitHub it refuses a wrong pull
@@ -77,7 +79,7 @@ func (client *Client) AddLabels(ctx context.Context, in github.AddLabelsInput) e
 			return fmt.Errorf("add labels to %s#%d: unknown label ID %q", in.Repository, in.Number, identifier)
 		}
 		label := client.labels[in.Repository][index]
-		if !slices.ContainsFunc(detail.Labels, func(existing github.Label) bool { return existing.Name == label.Name }) {
+		if !slices.ContainsFunc(detail.Labels, func(existing github.Label) bool { return strings.EqualFold(existing.Name, label.Name) }) {
 			detail.Labels = append(detail.Labels, github.Label{Name: label.Name, Color: label.Color})
 		}
 	}
@@ -87,4 +89,58 @@ func (client *Client) AddLabels(ctx context.Context, in github.AddLabelsInput) e
 		LabelIdentifiers: slices.Clone(in.LabelIdentifiers),
 	})
 	return nil
+}
+
+// knowsRepository reports whether the fake has anything for the repository: a
+// list or search result of its pull requests, a pull request's detail, diff,
+// files, threads or pending review, file or blob texts, its branches or its
+// merge settings. GitHub answers an empty label list for a repository that
+// exists and has no labels.
+func (client *Client) knowsRepository(repository github.Repository) bool {
+	if _, ok := client.lists[repository]; ok {
+		return true
+	}
+	for key := range client.details {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for key := range client.diffs {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for key := range client.filePatches {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for key := range client.threads {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for _, pullRequests := range client.search {
+		if slices.ContainsFunc(pullRequests, func(pullRequest github.PullRequest) bool { return pullRequest.Repository == repository }) {
+			return true
+		}
+	}
+	for key := range client.pending {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for key := range client.fileTexts {
+		if key.repository == repository {
+			return true
+		}
+	}
+	for key := range client.blobTexts {
+		if key.repository == repository {
+			return true
+		}
+	}
+	_, hasBranches := client.branches[repository]
+	_, hasMerge := client.merge[repository]
+	return hasBranches || hasMerge
 }

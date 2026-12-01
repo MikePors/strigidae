@@ -341,6 +341,8 @@ func (view *View) Update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		view.loaded(message)
 	case addlabel.LoadedMessage:
 		return view, view.labelling.Loaded(message)
+	case addlabel.CheckedMessage:
+		return view, view.labelling.Checked(message)
 	case tea.KeyPressMsg:
 		return view, view.labelling.Key(message)
 	case userinterface.PromptResultMessage:
@@ -488,6 +490,7 @@ func (view *View) openSelected() tea.Cmd {
 	if !ok {
 		return nil
 	}
+	view.labelling = nil // a run that finishes under the pull request would ask over it
 	return userinterface.Push(workspace.New(view.client, pullRequest.Repository, pullRequest.Number,
 		workspace.WithTheme(view.theme),
 		workspace.WithClock(view.now),
