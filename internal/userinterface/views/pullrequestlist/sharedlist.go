@@ -68,7 +68,7 @@ func (view *View) continueList(next string) tea.Cmd {
 	}
 	if next != "" && len(rows) < listCap {
 		all.loadingMore = true
-		return view.fetch(0, pageFetch{request: github.PageRequest{After: next, Limit: github.MaximumPageSize}, more: true, chain: true, previous: rows})
+		return view.fetch(0, pageFetch{pageRequest: github.PageRequest{After: next, Limit: github.MaximumPageSize}, more: true, chain: true, previous: rows})
 	}
 	view.filling = false
 	if view.holding {
@@ -107,7 +107,7 @@ func (view *View) filterTabs(stale bool) {
 		if !view.filters(current) {
 			continue
 		}
-		current.sequence++ // a search answering after the tab stopped searching is dropped
+		current.sequence++ // drops a search that answers after the tab stopped searching
 		current.stale, current.err = stale, nil
 		current.next = ""
 		current.loading, current.loadingMore, current.moreFailed = false, false, false

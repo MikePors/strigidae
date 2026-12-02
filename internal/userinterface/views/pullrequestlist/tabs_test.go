@@ -253,6 +253,45 @@ func TestCappedListMakesAuthorTabsSearch(test *testing.T) {
 	}
 }
 
+func TestRefreshPastTheCapMakesFilteringTabsSearch(test *testing.T) {
+	// Both tabs search once (capped), then filter (the list fits), then the list
+	// grows past the cap again.
+	client := fakeWith(makePullRequests(listCap + 1))
+	client.SetSearchResults(aliceQuery, authored("alice", 21, 22, 23))
+	client.SetSearchResults(bobQuery, authored("bob", 31))
+	view := tabbedWith(test, client, config.Tab{Name: "Alice", User: "alice"}, config.Tab{Name: "Bob", User: "bob"})
+	settle(view, press(view, "g t"))
+	settle(view, press(view, "g t"))
+	press(view, "g T")
+	client.SetPullRequests(testRepository, mixedAuthors(10))
+	settle(view, press(view, "R"))
+	if diff := cmp.Diff([]int{9, 7, 5, 3, 1}, drawnNumbers(view)); diff != "" {
+		test.Fatalf("alice rows once the list fits (-want +got):\n%s", diff)
+	}
+	client.SetPullRequests(testRepository, makePullRequests(listCap+1))
+	before := len(client.Calls())
+
+	settle(view, press(view, "R"))
+	if diff := cmp.Diff([]int{21, 22, 23}, drawnNumbers(view)); diff != "" {
+		test.Errorf("shown tab's rows after the refresh (-want +got):\n%s", diff)
+	}
+	if out := ansi.Strip(view.Render(80, 13)); !strings.Contains(out, searchWarning) {
+		test.Errorf("the search warning is missing:\n%s", out)
+	}
+	if diff := cmp.Diff([]string{aliceQuery}, searchedQueries(client.Calls()[before:])); diff != "" {
+		test.Errorf("searches after the refresh (-want +got):\n%s", diff)
+	}
+
+	command := press(view, "g t")
+	if command == nil {
+		test.Fatal("a hidden tab that searches again must reload when shown")
+	}
+	settle(view, command)
+	if diff := cmp.Diff([]int{31}, drawnNumbers(view)); diff != "" {
+		test.Errorf("bob rows (-want +got):\n%s", diff)
+	}
+}
+
 func TestMeTab(test *testing.T) {
 	for _, testCase := range []struct {
 		name       string

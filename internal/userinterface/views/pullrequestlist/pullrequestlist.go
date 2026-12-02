@@ -330,7 +330,7 @@ func (view *View) reload(index int) tea.Cmd {
 	if index == 0 {
 		view.filling = true
 		view.holding, view.incoming = len(current.loaded) > 0 && !current.stale, nil
-		return view.fetch(index, pageFetch{request: github.PageRequest{Limit: github.MaximumPageSize}, chain: true})
+		return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: github.MaximumPageSize}, chain: true})
 	}
 	// Intentional limit: the API caps a page at 100 rows, so past row 100 the
 	// refreshed list is shorter than the old one and the selection falls back
@@ -338,12 +338,12 @@ func (view *View) reload(index int) tea.Cmd {
 	// lazily as before.
 	// Ask for as many rows as are loaded (up to the API maximum) so the rows
 	// the user has paged through survive; zero means the default size.
-	return view.fetch(index, pageFetch{request: github.PageRequest{Limit: min(len(current.pullRequests), github.MaximumPageSize)}})
+	return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: min(len(current.pullRequests), github.MaximumPageSize)}})
 }
 
 // pageFetch says which page fetch asks for and what its result does.
 type pageFetch struct {
-	request github.PageRequest
+	pageRequest github.PageRequest
 	// more appends the page to the rows rather than replacing them.
 	more bool
 	// chain marks a page of the shared list's load up to listCap.
@@ -369,9 +369,9 @@ func (view *View) fetch(index int, request pageFetch) tea.Cmd {
 		var page github.Page[github.PullRequest]
 		var err error
 		if query == "" {
-			page, err = client.ListPullRequests(ctx, repository, request.request)
+			page, err = client.ListPullRequests(ctx, repository, request.pageRequest)
 		} else {
-			page, err = client.SearchPullRequests(ctx, query, request.request)
+			page, err = client.SearchPullRequests(ctx, query, request.pageRequest)
 		}
 		if snapshot, save := request.snapshot(query, page); err == nil && save {
 			if saveError := cache.Save(key, snapshot, started); saveError != nil {
@@ -459,9 +459,6 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 	current := &view.tabs[message.tab]
 	if message.sequence != current.sequence {
 		return nil // superseded by a refresh
-	}
-	if message.tab != 0 && !view.searches(current) {
-		return nil // the tab filters the shared list now
 	}
 	if message.cached {
 		if !current.loading {
@@ -630,7 +627,7 @@ func (view *View) maybeLoadMore() tea.Cmd {
 		return nil
 	}
 	current.loadingMore = true
-	return view.fetch(view.active, pageFetch{request: github.PageRequest{After: current.next}, more: true})
+	return view.fetch(view.active, pageFetch{pageRequest: github.PageRequest{After: current.next}, more: true})
 }
 
 // openSelected pushes the PR workspace for the selected pull request. It
