@@ -4,6 +4,12 @@ Checks only the maintainer can do, such as live verification against real GitHub
 
 ## Live checks
 
+- [ ] **Author tabs in the repository list pick from the repository's list, against real GitHub** (#341). The tests use the in-memory client and an injected login, not gh's config or GitHub's search index.
+  1. Signed in with `gh auth login` (no `GH_TOKEN` or `GITHUB_TOKEN` set), run `strig -R owner/repo` on a repository where you have an open pull request. Press `l`: the **Me** tab lists your open pull requests with no `from GitHub search` line under the tab bar. Open a new pull request on github.com, press `R`: it shows on **Me** at once (search can take a while to index it).
+  2. Quit, run `GH_TOKEN=$(gh auth token) strig -R owner/repo` and press `l`: **Me** says `from GitHub search: recently opened pull requests may be missing` under the tab bar and lists your pull requests from search.
+  3. On a repository with more than 500 open pull requests (for example a large public one), add a tab with `user:` set to an active author: All shows its first 100 rows at once and keeps loading; the author tab then shows the warning and its rows come from search; scrolling to the end of All loads more rows.
+  4. Report whether the tabs filled as described, how long the 500-row load took, and a screenshot of the warning.
+
 - [ ] **`:add-label` against real GitHub.** The tests use the in-memory client, not GitHub's label mutation or its label list.
   1. In a repository where you have triage access or more, open a pull request and run `:add-label`: a picker lists the repository's labels (the same names as on github.com, in name order). Type to filter, `enter`: `Add label "…" to owner/name#N?`. `n` writes nothing; `:add-label` again and `y` says `Added label …` and the Overview shows the label in its header. Check github.com shows it too. Run `:add-label <name>` with the name in a different case, and with a name that has spaces: same question. A name that does not exist says `no label named …`.
   2. In the dashboard and in the repository pull request list, move the cursor to a pull request (in the dashboard, one from another repository than the checkout) and run `:add-label`: the picker lists *that* pull request's repository's labels, and the label lands on the pull request under the cursor, not the first row.

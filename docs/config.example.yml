@@ -32,7 +32,8 @@ tabs:
   - name: Me
 
   # A teammate's tab: the same default sections, with their login in place of
-  # you.
+  # you. In a repository's pull request list it shows the open pull requests
+  # by alice, picked from the repository's list (GitHub search past 500).
   - name: Alice
     user: alice
 
