@@ -271,19 +271,14 @@ func (view *View) pullRequestCreated(message pullRequestCreatedMessage) tea.Cmd 
 			return shown
 		}
 	}
-	for i := range view.tabs {
-		if i != view.active {
-			view.tabs[i].requested = false // reloaded when shown
-		}
-	}
 	if message.err != nil {
 		// The pull request may exist, but there is none to open: the list shows
 		// what GitHub has.
-		return tea.Batch(shown, view.reload(view.active))
+		return tea.Batch(shown, view.refresh())
 	}
 	return tea.Batch(
 		userinterface.Info(fmt.Sprintf("Created #%d", message.pullRequest.Number)),
-		view.reload(view.active),
+		view.refresh(),
 		view.openPullRequest(message.pullRequest.Number),
 	)
 }

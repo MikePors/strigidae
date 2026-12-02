@@ -80,10 +80,10 @@ func TestSortSurvivesRefresh(test *testing.T) {
 	sortBy(test, view, "number")
 	press(view, "g g")
 	press(view, "j") // #2
-	// #5 is new; the refresh asks for as many rows as were loaded, so #1 goes.
+	// #5 is new.
 	client.SetPullRequests(testRepository, makePullRequests(5))
 	deliver(test, view, press(view, "R"))
-	if diff := cmp.Diff([]int{2, 3, 4, 5}, drawnNumbers(view)); diff != "" {
+	if diff := cmp.Diff([]int{1, 2, 3, 4, 5}, drawnNumbers(view)); diff != "" {
 		test.Errorf("after refresh (-want +got):\n%s", diff)
 	}
 	if got := selectedNumber(view); got != 2 {
@@ -92,19 +92,19 @@ func TestSortSurvivesRefresh(test *testing.T) {
 }
 
 func TestSortTakesInANextPage(test *testing.T) {
-	view := loadedView(test, fakeWith(makePullRequests(45)), nil) // page 1 holds #45 to #16
+	view := loadedView(test, fakeWith(makePullRequests(listCap+30)), nil) // the cap holds #530 to #31
 	sortBy(test, view, "number desc")
-	if got := view.current().sortNote(); got != "↓ number (30 loaded)" {
+	if got := view.current().sortNote(); got != "↓ number (500 loaded)" {
 		test.Errorf("note before the next page = %q", got)
 	}
-	command := press(view, "G") // #16, near the end: the next page is asked for
+	command := press(view, "G") // #31, near the end: the next page is asked for
 	deliver(test, view, command)
 	numbers := drawnNumbers(view)
-	if len(numbers) != 45 || numbers[0] != 45 || numbers[44] != 1 {
-		test.Errorf("after the next page the rows run %v, want #45 down to #1", numbers)
+	if len(numbers) != listCap+30 || numbers[0] != listCap+30 || numbers[listCap+29] != 1 {
+		test.Errorf("after the next page the rows run from #%d to #%d, want #%d down to #1", numbers[0], numbers[len(numbers)-1], listCap+30)
 	}
-	if got := selectedNumber(view); got != 16 {
-		test.Errorf("after the next page the cursor is on #%d, want #16", got)
+	if got := selectedNumber(view); got != 31 {
+		test.Errorf("after the next page the cursor is on #%d, want #31", got)
 	}
 	if got := view.current().sortNote(); got != "↓ number" {
 		test.Errorf("note with every page loaded = %q", got)
@@ -113,34 +113,33 @@ func TestSortTakesInANextPage(test *testing.T) {
 
 func TestSortedNextPageAboveTheSelectionAsksForNoMore(test *testing.T) {
 	// Later pages hold lower numbers, so with :sort number every one lands
-	// above #150, which stays the last row.
-	client := fakeWith(makePullRequests(150))
+	// above #650, which stays the last row.
+	client := fakeWith(makePullRequests(listCap + 150))
 	view := loadedView(test, client, nil)
 	sortBy(test, view, "number")
 	if next := deliver(test, view, press(view, "G")); next != nil {
 		test.Fatal("a page that landed above the selection asked for the next one")
 	}
-	if got := len(view.current().pullRequests); got != 60 {
-		test.Fatalf("loaded %d rows, want 60", got)
+	if got := len(view.current().pullRequests); got != listCap+30 {
+		test.Fatalf("loaded %d rows, want %d", got, listCap+30)
 	}
-	if got := selectedNumber(view); got != 150 {
-		test.Errorf("cursor on #%d, want #150", got)
+	if got := selectedNumber(view); got != listCap+150 {
+		test.Errorf("cursor on #%d, want #%d", got, listCap+150)
 	}
 	// Moving at the end asks for one page more.
 	if next := deliver(test, view, press(view, "j")); next != nil {
 		test.Error("the page asked for after j asked for another")
 	}
-	if got := len(view.current().pullRequests); got != 90 {
-		test.Errorf("after j loaded %d rows, want 90", got)
+	if got := len(view.current().pullRequests); got != listCap+60 {
+		test.Errorf("after j loaded %d rows, want %d", got, listCap+60)
 	}
 }
 
 func TestSortIsPerTab(test *testing.T) {
-	client := fakeWith(makePullRequests(3))
-	client.SetSearchResults("is:pr is:open repo:acme/widgets author:alice sort:updated-desc", authored("alice", 3, 1, 2))
+	client := fakeWith(authored("alice", 3, 1, 2))
 	view := tabbedWith(test, client, config.Tab{Name: "Alice", User: "alice"})
 	sortBy(test, view, "number")
-	deliver(test, view, press(view, "l"))
+	press(view, "l")
 	if diff := cmp.Diff([]int{3, 1, 2}, drawnNumbers(view)); diff != "" {
 		test.Errorf("second tab (-want +got):\n%s", diff)
 	}
@@ -207,8 +206,8 @@ func TestSortGolden(test *testing.T) {
 		wantIndicator bool
 	}{
 		{"sorted", 4, 100, "created", 8, true},
-		{"sorted_more_pages", 35, 100, "number desc", 8, true},
-		{"sorted_narrow", 35, 36, "number desc", 8, false},
+		{"sorted_more_pages", listCap + 35, 100, "number desc", 8, true},
+		{"sorted_narrow", listCap + 35, 36, "number desc", 8, false},
 	} {
 		test.Run(testCase.name, func(test *testing.T) {
 			view := loadedView(test, fakeWith(goldenSortRows(testCase.rows)), nil)

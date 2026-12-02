@@ -113,12 +113,11 @@ func TestCopyURLRefusesControlCharacters(test *testing.T) {
 }
 
 func TestCopyURLUsesTheShownTab(test *testing.T) {
-	client := fakeWith(makePullRequests(2))
-	client.SetSearchResults("is:pr is:open repo:acme/widgets author:alice sort:updated-desc", authored("alice", 21))
+	client := fakeWith(append(authored("bob", 2, 1), authored("alice", 21)...))
 	view := tabbedWith(test, client, config.Tab{Name: "Alice", User: "alice"})
 	copier := &fakeCopier{}
 	view.clipboard = copier
-	deliver(test, view, press(view, "g t"))
+	press(view, "g t")
 	copyURLMessages(test, view)
 	if diff := cmp.Diff([]string{"https://example.test/alice"}, copier.texts); diff != "" {
 		test.Errorf("piped (-want +got):\n%s", diff)
