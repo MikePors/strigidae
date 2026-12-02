@@ -442,6 +442,34 @@ func TestCachedListAtTheCapMakesAuthorTabsSearch(test *testing.T) {
 	}
 }
 
+func TestSwitchingBeforeACappedSnapshotStillSearches(test *testing.T) {
+	cache := listcache.New(test.TempDir(), "example.test", "alice", func() time.Time { return testNow })
+	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
+	if err := cache.Save(key, makePullRequests(listCap), testNow); err != nil {
+		test.Fatal(err)
+	}
+	client := fakeWith(makePullRequests(listCap + 1))
+	client.SetSearchResults(aliceQuery, authored("alice", 21))
+	view := tabbedView(config.Tab{Name: "Alice", User: "alice"})
+	view.client, view.cache = client, cache
+	cached, fresh := startupCommands(test, view.Init())
+	press(view, "g t") // before the snapshot arrives, so the tab still filters
+
+	search := deliver(test, view, cached)
+	if search == nil {
+		test.Fatal("the shown tab must load its search once the snapshot says the list is capped")
+	}
+	_, live := startupCommands(test, search) // no cached search for the tab
+	deliver(test, view, live)
+	settle(view, fresh)
+	if diff := cmp.Diff([]int{21}, drawnNumbers(view)); diff != "" {
+		test.Errorf("alice rows (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]string{aliceQuery}, searchedQueries(client.Calls())); diff != "" {
+		test.Errorf("searches (-want +got):\n%s", diff)
+	}
+}
+
 func TestEachTabKeepsItsCursorAndSearch(test *testing.T) {
 	client := fakeWith(makePullRequests(5))
 	view := tabbedWith(test, client, config.Tab{Name: "Alice", User: "alice"})

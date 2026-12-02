@@ -468,10 +468,13 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 		current.setLoaded(message.page.Items)
 		current.search.Refresh(view.searchListOf(current))
 		if message.tab == 0 {
-			// A snapshot is saved at the cap only when the list reached it, so
-			// author tabs search until the live list says otherwise.
+			// A snapshot at the cap may mean the list reached it, so author
+			// tabs search until the live list says otherwise. The shown tab
+			// may have been switched to before the snapshot came, as a tab
+			// that filters, so it loads its search now.
 			view.capped = len(message.page.Items) >= listCap
 			view.filterTabs(true)
+			return view.show(view.active)
 		}
 		return nil
 	}
