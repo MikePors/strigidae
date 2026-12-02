@@ -410,6 +410,38 @@ func TestCachedSharedListFillsAuthorTabs(test *testing.T) {
 	}
 }
 
+func TestCachedListAtTheCapMakesAuthorTabsSearch(test *testing.T) {
+	cache := listcache.New(test.TempDir(), "example.test", "alice", func() time.Time { return testNow })
+	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
+	if err := cache.Save(key, makePullRequests(listCap), testNow); err != nil {
+		test.Fatal(err)
+	}
+	client := fakeWith(mixedAuthors(5))
+	client.SetSearchResults(aliceQuery, authored("alice", 21))
+	view := tabbedView(config.Tab{Name: "Alice", User: "alice"})
+	view.client, view.cache = client, cache
+	cached, fresh := startupCommands(test, view.Init())
+	deliver(test, view, cached)
+
+	_, search := startupCommands(test, press(view, "g t")) // no cached search for the tab
+	deliver(test, view, search)
+	if diff := cmp.Diff([]int{21}, drawnNumbers(view)); diff != "" {
+		test.Errorf("alice rows from search (-want +got):\n%s", diff)
+	}
+	if out := ansi.Strip(view.Render(80, 13)); !strings.Contains(out, searchWarning) {
+		test.Errorf("the search warning is missing:\n%s", out)
+	}
+
+	// The live list fits, so the tab filters it again.
+	settle(view, fresh)
+	if diff := cmp.Diff([]int{5, 3, 1}, drawnNumbers(view)); diff != "" {
+		test.Errorf("alice rows from the live list (-want +got):\n%s", diff)
+	}
+	if out := ansi.Strip(view.Render(80, 13)); strings.Contains(out, searchWarning) {
+		test.Errorf("a filtered tab shows the search warning:\n%s", out)
+	}
+}
+
 func TestEachTabKeepsItsCursorAndSearch(test *testing.T) {
 	client := fakeWith(makePullRequests(5))
 	view := tabbedWith(test, client, config.Tab{Name: "Alice", User: "alice"})

@@ -50,7 +50,9 @@ author tabs that pick from it show their part of the snapshot too; a tab that
 uses GitHub search caches its first page. After a restart, All shows the
 snapshot until the first live page arrives, then fills in the rest as the other
 pages load; author tabs keep their part of the snapshot until the whole list is
-in. Past 500 the All tab loads further rows as you scroll. A successful
+in. A snapshot of 500 means the list reached the cap, so author tabs search
+until the live list shows it fits. Past 500 the All tab loads further rows as
+you scroll. A successful
 refresh replaces them (including an empty result) and removes the label. A
 network failure keeps the cached rows; an authentication or access failure clears
 them. Opening a PR still loads its details and diff from GitHub.
