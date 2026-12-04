@@ -164,6 +164,40 @@ func rangeFor(path string, lines []*diff.Line) (Range, error) {
 	return Range{Path: path, Side: github.SideRight, Start: first.New, End: last.New}, nil
 }
 
+// Selected is a line selection with the text of its lines.
+type Selected struct {
+	Range
+	// Lines is the text of each selected line, without the diff's leading
+	// "+" or "-".
+	Lines []string
+}
+
+// SelectedText returns the selected lines and their text. ok is false when no
+// selection is in progress or it covers no valid range.
+func (model *Model) SelectedText() (selected Selected, ok bool) {
+	if !model.visual {
+		return Selected{}, false
+	}
+	cursor, ok := model.cursorBase()
+	if !ok {
+		return Selected{}, false
+	}
+	low, high := min(model.visualBaseIndex, cursor), max(model.visualBaseIndex, cursor)
+	lines, err := model.linesIn(low, high)
+	if err != nil {
+		return Selected{}, false
+	}
+	lineRange, err := rangeFor(model.file.Path(), lines)
+	if err != nil {
+		return Selected{}, false
+	}
+	selected.Range = lineRange
+	for _, line := range lines {
+		selected.Lines = append(selected.Lines, line.Text)
+	}
+	return selected, true
+}
+
 // selected reports whether base row baseIndex is inside the selection.
 func (model *Model) selected(baseIndex int) bool {
 	cursor, ok := model.cursorBase()

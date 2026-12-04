@@ -202,3 +202,25 @@ func TestFurthest(test *testing.T) {
 		})
 	}
 }
+
+func TestSelectedTextHoldsTheSelectedLines(test *testing.T) {
+	model := newModel(test, 80, 30)
+	if _, ok := model.SelectedText(); ok {
+		test.Fatal("text without a selection")
+	}
+	model.CursorDown(16) // the first deleted line
+	model.VisualStart()
+	if err := model.VisualMove(1); err != nil {
+		test.Fatal(err)
+	}
+	selected, ok := model.SelectedText()
+	if !ok {
+		test.Fatal("no text for a selection")
+	}
+	if want := (Range{Path: "server.go", Side: github.SideLeft, Start: 32, End: 33}); selected.Range != want {
+		test.Errorf("range = %+v, want %+v", selected.Range, want)
+	}
+	if len(selected.Lines) != 2 || strings.HasPrefix(selected.Lines[0], "-") {
+		test.Errorf("lines = %q, want 2 lines without the diff's marker", selected.Lines)
+	}
+}
