@@ -143,6 +143,8 @@ Every action, its default keys and its `:command` are listed in [docs/keys.md](d
 
 In a diff, `V` starts a line selection for a comment. Use `j`/`k` or counts such as `5j` (the starting line plus five more lines), and `gg`/`G` to extend toward the top/bottom. Selections stop at hunk boundaries and cannot mix added and deleted lines. Press `c` to comment or `esc` to cancel.
 
+To check that code kept its content when it moved (tests from one file to another, say), select the lines it had before with `V` and press `M` to keep them as side A, then select the lines it has now (in another hunk or file) and press `M` again. The diff pane then shows the difference from A to B, with leading and trailing white space ignored, so a re-indented but otherwise unchanged block shows no changes. The title names each side's lines and whether they are old (deleted) or new. `esc` closes it, from either pane, and so does choosing another file; while it is open, comments and other actions on the diff are refused until you do. `:compare-reset` forgets a side A you no longer want. Each side is one selection: it stays in one hunk and does not mix added and deleted lines.
+
 In a diff, a `⋯ N hidden lines` row stands for unchanged lines the diff leaves out: above the first hunk, between two hunks, and below the last (shown as `⋯ more lines` until the file has been read). `enter` on it shows up to 20 more of them, reading the file from GitHub the first time; a gap of 20 lines or fewer opens whole. Lines shown this way are plain context: GitHub takes comments only on lines of the diff, so `c` and `V` on them say so. A refresh closes the gaps again.
 
 ## Configuration

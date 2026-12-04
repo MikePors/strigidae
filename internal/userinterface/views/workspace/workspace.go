@@ -187,9 +187,13 @@ type View struct {
 	// pickerReaction is non-nil while the shared eight-reaction picker is open.
 	pickerReaction *commentTarget
 
-	paneFile   github.ChangedFile // last value given to filePane.SetFile
-	paneWidth  int                // size last given to filePane.SetSize
-	paneHeight int
+	paneFile github.ChangedFile // last value given to filePane.SetFile
+	// compareFrom is side A of a comparison, kept by `M` in a selection;
+	// comparing is the comparison on screen in place of the diff.
+	compareFrom *compareSide
+	comparing   *comparison
+	paneWidth   int // size last given to filePane.SetSize
+	paneHeight  int
 
 	width, height int
 }
@@ -285,6 +289,9 @@ func (view *View) FullHelp() [][]key.Binding {
 	if view.visualActive() && !view.labelling.CapturesKeys() {
 		return [][]key.Binding{view.CapturedBindings()}
 	}
+	if view.comparing != nil && view.focus == paneRight {
+		return view.compareHelp()
+	}
 	if view.mode == contentComments {
 		return [][]key.Binding{
 			{view.bind.PaneLeft, view.bind.PaneRight, view.bind.NextFile, view.bind.PreviousFile, view.bind.FilePicker},
@@ -332,10 +339,12 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		view.filePane.SetRelativeNumber(message.Values.RelativeNumber())
 		view.filePane.SetJavaTextBlocks(message.Values.JavaTextBlocks())
 		view.filePane.SetHighlightSearch(message.Values.HighlightSearch())
+		view.configureComparison()
 		view.optionsChanged()
 	case userinterface.KeysMessage:
 		view.globalKeys = message.Global
 		view.filePane.SetGlobalKeys(message.Global)
+		view.configureComparison()
 	case userinterface.PluginsMessage:
 		view.pluginCommands = message.Commands
 	case userinterface.NotesMessage:
@@ -355,6 +364,7 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		view.markdownRenderer = markdown.New(view.theme)
 		view.overview.invalidate()
 		view.filePane.SetTheme(view.theme)
+		view.configureComparison()
 		view.layout()
 	case pullRequestLoadedMessage:
 		if !view.mine(message.owner, message.repository, message.number, message.sequence) || message.generation != view.detailGeneration {

@@ -226,7 +226,7 @@ func (view *View) startVisual() tea.Cmd {
 		return userinterface.Info("move onto a diff line to select lines")
 	}
 	view.focus = paneRight
-	return userinterface.Info("-- VISUAL LINE --  [count]j/k, gg/G extend, c comment, esc cancel")
+	return userinterface.Info("-- VISUAL LINE --  [count]j/k, gg/G extend, c comment, M compare, esc cancel")
 }
 
 // CapturedBindings implements userinterface.CapturedKeyBindings.
@@ -238,7 +238,7 @@ func (view *View) CapturedBindings() []key.Binding {
 	}
 	return []key.Binding{
 		view.bind.VisualExit, view.bind.VisualDown, view.bind.VisualUp,
-		view.globalKeys.Top, view.globalKeys.Bottom, view.bind.Comment,
+		view.globalKeys.Top, view.globalKeys.Bottom, view.bind.Comment, view.bind.VisualMark,
 	}
 }
 
@@ -257,6 +257,8 @@ func (view *View) visualKey(message keys.Message) tea.Cmd {
 		return refusal(view.filePane.VisualMove(math.MaxInt))
 	case key.Matches(message, view.bind.Comment):
 		return view.invoke(view.entryNamed("new-comment"), invocation{})
+	case key.Matches(message, view.bind.VisualMark):
+		return view.markCompareSide()
 	}
 	return nil
 }

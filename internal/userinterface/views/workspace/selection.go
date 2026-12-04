@@ -36,9 +36,15 @@ func (view *View) selectionChanged() {
 		// including when a reload drops the file. (Another file or a reloaded
 		// diff ends it in the diff component.)
 		view.filePane.VisualEnd()
+		view.closeComparison()
 		return
 	}
 	file := view.files()[selected-1]
+	if file.Path != view.paneFile.Path {
+		// The comparison stood in for the diff of the file that was shown. A
+		// reload that keeps the same file keeps it.
+		view.closeComparison()
+	}
 	if file != view.paneFile {
 		view.paneFile = file
 		view.filePane.SetFile(file)

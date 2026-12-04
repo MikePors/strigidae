@@ -318,6 +318,8 @@ func (pane *diffPane) VisualActive() bool         { return pane.diffView.VisualA
 func (pane *diffPane) VisualMove(delta int) error { return pane.diffView.VisualMove(delta) }
 func (pane *diffPane) VisualEnd()                 { pane.diffView.VisualEnd() }
 
+func (pane *diffPane) SelectedText() (diffview.Selected, bool) { return pane.diffView.SelectedText() }
+
 func (pane *diffPane) Render(width, height int) string { return pane.diffView.Render(width, height) }
 
 func (pane *diffPane) FullHelp() [][]key.Binding {

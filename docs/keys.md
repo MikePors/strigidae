@@ -84,12 +84,14 @@ An open pull request: Overview, Files and Comments panes, and the diff.
 | `toggle-viewed` | `v` |  | toggle file viewed |
 | `toggle-hunk-reviewed` | `m` |  | toggle hunk reviewed at the diff cursor (kept by strig until it quits) |
 | `resolve-thread` | `x` |  | resolve or unresolve the selected review thread (diff or Comments; also :resolve, :unresolve) |
-| `start-visual-mode` | `V` |  | select diff lines: [count]j/k extend, gg/G extend to boundary, c comment, esc cancel |
+| `start-visual-mode` | `V` |  | select diff lines: [count]j/k extend, gg/G extend to boundary, c comment, M compare, esc cancel |
 | `edit-comment` | `e` | `:edit-comment` | edit the comment of yours under the cursor (diff pane; also :edit-comment) |
 | `delete-comment` | `D` | `:delete-comment` | delete the comment of yours under the cursor (diff pane; also :delete-comment) |
 | `extend-selection-down` | `j`, `down` |  | extend selection down |
 | `extend-selection-up` | `k`, `up` |  | extend selection up |
 | `leave-visual-mode` | `esc`, `V` |  | leave visual mode |
+| `mark-compare-side` | `M` |  | keep the selection as side A of a comparison; with A kept, as side B, and show the difference from A to B (esc closes it) |
+| `compare-reset` | none | `:compare-reset` | forget side A kept with `M` in a line selection and close the comparison |
 | `comments` | none | `:comments` | focus the Comments pane; `all` or `unresolved` filters it to every conversation or only unresolved review threads |
 | `resolve` | none | `:resolve` | resolve the selected review thread, after a y/N |
 | `unresolve` | none | `:unresolve` | unresolve the selected review thread, after a y/N |

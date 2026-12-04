@@ -178,8 +178,13 @@ func (workspaceBindings *bindings) entries() []actionEntry {
 		{Action: keys.Action{Name: "extend-selection-down", Binding: &workspaceBindings.VisualDown}},
 		{Action: keys.Action{Name: "extend-selection-up", Binding: &workspaceBindings.VisualUp}},
 		{Action: keys.Action{Name: "leave-visual-mode", Binding: &workspaceBindings.VisualExit}},
+		{Action: keys.Action{Name: "mark-compare-side", Binding: &workspaceBindings.VisualMark}},
 
 		// Commands without keys.
+		{
+			Action: keys.Action{Name: "compare-reset", Command: "compare-reset", Description: "forget side A kept with `M` in a line selection and close the comparison"},
+			run:    func(view *View, _ invocation) tea.Cmd { return view.resetCompare() },
+		},
 		{
 			Action: keys.Action{Name: "comments", Command: "comments", Arguments: "[all | unresolved]", Description: "focus the Comments pane; `all` or `unresolved` filters it to every conversation or only unresolved review threads"},
 			check:  checkCommentsArguments,

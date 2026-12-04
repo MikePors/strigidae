@@ -1,0 +1,40 @@
+open #7 Add retry policy to sync client
+alice · changes requested · main ← feat/retry · [enhancement] [sync] · reviewers: bob ?, team core ?, carol ✗…
+╭─ Files 0/5 viewed ────────────╮╭─ A client.go:14-15 (old) → B client.go:14-16 (new) ───────────────────────╮
+│  Overview                     ││>@@ -1,2 +1,3 @@                                                           │
+│  Comments (9)                 ││   1   1   func (c *Client) Sync(ctx context.Context) error {              │
+│>   M …ernal/sync/client.go +25││   2      -    return c.retryForever(ctx, c.sync)                          │
+│    A …ernal/sync/retry.go +214││       2  +    return Retry(ctx, 5, func() error {                         │
+│    D …ernal/sync/legacy.go -90││       3  +        return c.sync(ctx)                                      │
+│    R …cy-and-backoff.md +12 -3││                                                                           │
+│    M README.md           +2 -1││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+│                               ││                                                                           │
+╰───────────────────────────────╯╰───────────────────────────────────────────────────────────────────────────╯

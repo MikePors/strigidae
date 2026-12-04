@@ -61,6 +61,9 @@ func (view *View) sizeFilePane(filesWidth, rightWidth, height int) {
 	if width != view.paneWidth || height != view.paneHeight {
 		view.paneWidth, view.paneHeight = width, height
 		view.filePane.SetSize(width, height)
+		if view.comparing != nil {
+			view.comparing.pane.SetSize(width, height)
+		}
 	}
 }
 
@@ -197,6 +200,9 @@ func (view *View) stateBadge() string {
 // truncates anything longer). A long path is shortened from the left, so the
 // hunk progress after it stays visible.
 func (view *View) rightTitle(width int) string {
+	if view.comparing != nil {
+		return view.comparing.title(width)
+	}
 	if view.mode == contentComments {
 		return "Comments"
 	}
@@ -348,6 +354,9 @@ func changeMarker(change github.FileChangeType) string {
 
 // rightRows renders the right pane's content.
 func (view *View) rightRows(width, height int) []string {
+	if view.comparing != nil {
+		return strings.Split(view.comparing.pane.Render(width, height), "\n")
+	}
 	if view.mode == contentComments {
 		return view.renderComments(width, height)
 	}

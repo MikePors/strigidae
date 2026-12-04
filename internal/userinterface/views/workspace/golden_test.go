@@ -60,6 +60,12 @@ func TestGolden(test *testing.T) {
 		harness.press("}", "}", "l")
 		golden.Assert(test, "file_selected", harness.render(), false)
 	})
+	test.Run("comparison", func(test *testing.T) {
+		inliner := newInliner(test)
+		inliner.markSide(github.SideLeft, 2)
+		inliner.markSide(github.SideRight, 3)
+		golden.Assert(test, "comparison", inliner.render(), false)
+	})
 	test.Run("picker", func(test *testing.T) {
 		harness := loaded(test, 100, 24)
 		harness.press("f")

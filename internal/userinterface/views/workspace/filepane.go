@@ -127,6 +127,9 @@ type FilePane interface {
 	VisualMove(delta int) error
 	// VisualEnd leaves the line selection.
 	VisualEnd()
+	// SelectedText returns the selected lines with their text, or false when
+	// there is no selection.
+	SelectedText() (diffview.Selected, bool)
 	// Update handles a key while the right pane has focus.
 	Update(message keys.Message) tea.Cmd
 	// Render draws the pane in exactly width columns and at most height rows.
