@@ -1,8 +1,8 @@
- All   Me                                                                       ↓ number (30 loaded)
-    #  TITLE                                     HEAD     BASE  AUTHOR   UPD  CI  RV  CONFLICTS  CMT
-> #35  Change number 35                          feat-35  main  alice    now                       0
-  #34  Change number 34                          feat-34  main  alice     1h                       0
-  #33  Change number 33                          feat-33  main  alice     2h                       0
-  #32  Change number 32                          feat-32  main  alice     3h                       0
-  #31  Change number 31                          feat-31  main  alice     4h                       0
-  #30  Change number 30                          feat-30  main  alice     5h                       0
+ All   Me                                                                      ↓ number (500 loaded)
+     #  TITLE                                          HEAD      BASE  AUTHOR   UPD  CI  RV  CF  CMT
+> #535  Change number 535                              feat-535  main  alice    now                0
+  #534  Change number 534                              feat-534  main  alice     1h                0
+  #533  Change number 533                              feat-533  main  alice     2h                0
+  #532  Change number 532                              feat-532  main  alice     3h                0
+  #531  Change number 531                              feat-531  main  alice     4h                0
+  #530  Change number 530                              feat-530  main  alice     5h                0

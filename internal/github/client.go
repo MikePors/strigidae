@@ -131,8 +131,9 @@ type Client interface {
 }
 
 // CacheIdentity is the optional locally known identity used to isolate list
-// snapshots. An empty account disables caching when credentials override the
-// active gh account or the identity cannot be established without a request.
+// snapshots, and to resolve @me without a request. An empty account disables
+// caching (and @me then searches) when credentials override the active gh
+// account or the identity cannot be established without a request.
 type CacheIdentity interface {
 	// Host returns the effective GitHub host.
 	Host() string

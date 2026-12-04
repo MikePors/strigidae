@@ -309,6 +309,18 @@ order, with the repository's open pull requests whose author is the tab's
 `user` (`@me` when it has none). Only `name` and `user` are used there;
 `sections` are not.
 
+Those author tabs take their rows from the same list as **All**: strig loads
+the repository's open pull requests 100 at a time, up to 500, and each tab
+keeps the ones whose author is its `user` (ignoring case), in the same order.
+A tab shows its loading state until the whole list is in. `@me` is your login
+as gh's config records it for the host. A tab uses GitHub search instead
+(`is:pr is:open repo:<repository> author:<user>`), whose index can lag behind
+or miss a pull request until it changes again, in two cases: the repository
+has more than 500 open pull requests, or the tab is `@me` and gh's config has
+no login for the host (for example when only `GH_TOKEN` is set). Such a tab
+says `from GitHub search: recently opened pull requests may be missing` under
+the tab bar.
+
 ### `sections`
 
 Each section is one PR list driven by a GitHub search query.

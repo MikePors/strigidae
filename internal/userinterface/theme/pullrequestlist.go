@@ -26,6 +26,7 @@ type PullRequestListStyles struct {
 	ChecksRunning    lipgloss.Style
 	Conflicts        lipgloss.Style // the glyph for a pull request that cannot merge for conflicts
 	Comments         lipgloss.Style
+	SearchWarning    lipgloss.Style // the line saying a tab's rows come from GitHub search
 }
 
 func newPullRequestListStyles(roles Roles) PullRequestListStyles {
@@ -50,5 +51,6 @@ func newPullRequestListStyles(roles Roles) PullRequestListStyles {
 		ChecksRunning:    foreground(roles.Warning),
 		Conflicts:        foreground(roles.Removed),
 		Comments:         muted,
+		SearchWarning:    foreground(roles.Warning),
 	}
 }

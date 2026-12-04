@@ -4,6 +4,7 @@ package pullrequestlist
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"charm.land/bubbles/v2/key"
@@ -30,6 +31,15 @@ const (
 	// loadMoreMargin is how close to the end of the loaded rows the selection
 	// gets before the next page is requested.
 	loadMoreMargin = 5
+
+	// listCap is how many of the repository's open pull requests the shared
+	// list loads, in pages of github.MaximumPageSize, before the author tabs
+	// give up on it and search instead.
+	listCap = 500
+
+	// searchWarning is the line an author tab shows when its rows come from
+	// GitHub search, whose index lags behind the repository's own list.
+	searchWarning = "from GitHub search: recently opened pull requests may be missing"
 )
 
 // pullRequestsLoadedMessage is the result of a ListPullRequests or search call.
@@ -43,8 +53,11 @@ type pullRequestsLoadedMessage struct {
 	// more is true for a next-page fetch that is appended to the list, false
 	// for a first-page fetch that replaces it.
 	more bool
-	page github.Page[github.PullRequest]
-	err  error
+	// chain is true for a page of the shared list's load up to listCap, which
+	// asks for the next page when it arrives.
+	chain bool
+	page  github.Page[github.PullRequest]
+	err   error
 }
 
 // Options configures New. Zero values select the real behaviour.
@@ -70,15 +83,22 @@ type Options struct {
 	// checkout; nil reads them from the GitHub API only. Either way the
 	// workspaces colour a file from its whole text.
 	Blobs workspace.BlobReader
+	// Login is the signed-in viewer's login on the repository's host, which an
+	// @me tab filters the shared list by; empty when it is unknown, and an @me
+	// tab then searches.
+	Login string
 }
 
 // tab is one list of the repository's open pull requests with its own rows,
-// cursor and search. The first tab is every author's; the others hold one
-// author's pull requests, found by a search query.
+// cursor and search. The first tab is every author's: the shared list, which
+// the view loads up to listCap. The others hold one author's pull requests,
+// filtered from the shared list, or found by a search query when they can't
+// be (see View.searches).
 type tab struct {
 	name      string
 	query     string // empty for the repository's own list
 	author    string // who the tab is about, empty for the first tab
+	login     string // the login the tab filters the shared list by; empty when it can only search
 	requested bool   // the rows were asked for at least once
 
 	// loaded holds the rows as the API returned them; pullRequests holds the
@@ -126,8 +146,20 @@ type View struct {
 	creating       *createFlow    // the :create or :create-draft in progress, if any
 	labelling      *addlabel.Flow // the :add-label in progress or last run, if any
 
-	tabs          []tab
-	active        int
+	tabs   []tab
+	active int
+	// filling is set while the shared list (the first tab) loads its pages up
+	// to listCap; tabs that filter it show as loading meanwhile.
+	filling bool
+	// capped is set when the last full load of the shared list stopped at
+	// listCap with more left, so author tabs search instead.
+	capped bool
+	// holding is set while a refresh of the shared list collects its pages in
+	// incoming: rows already shown stay, and keep their selection, until the
+	// last page is in.
+	holding  bool
+	incoming []github.PullRequest
+
 	options       options.Values         // the `:set` options, sent by the root
 	marks         pullrequestmarks.Marks // sent by the root; the mark column is derived from them
 	width, height int
@@ -209,7 +241,11 @@ func New(client github.Client, repository github.Repository, configured []config
 		if author == "" {
 			author = config.Me
 		}
-		tabs = append(tabs, tab{name: current.Name, author: author, query: authorQuery(repository, author)})
+		login := author
+		if author == config.Me {
+			login = options.Login
+		}
+		tabs = append(tabs, tab{name: current.Name, author: author, login: login, query: authorQuery(repository, author)})
 	}
 	return &View{
 		cache:         options.Cache,
@@ -243,7 +279,7 @@ func (view *View) current() *tab { return &view.tabs[view.active] }
 // Loading implements userinterface.Loader.
 func (view *View) Loading() bool {
 	current := view.current()
-	return current.loading || current.loadingMore || (view.creating != nil && view.creating.loading) || view.labelling.Loading()
+	return view.tabLoading(current) || current.loadingMore || (view.creating != nil && view.creating.loading) || view.labelling.Loading()
 }
 
 // Title implements userinterface.View.
@@ -269,52 +305,76 @@ func (view *View) FullHelp() [][]key.Binding {
 // Init implements userinterface.View.
 func (view *View) Init() tea.Cmd { return view.show(view.active) }
 
-// show loads the tab's rows the first time it is shown.
+// show loads the tab's rows the first time it is shown: the shared list for
+// the first tab and the tabs that filter it, the tab's own search otherwise.
 func (view *View) show(index int) tea.Cmd {
 	current := &view.tabs[index]
+	if !view.searches(current) {
+		current = &view.tabs[0]
+		index = 0
+	}
 	if current.requested {
 		return nil
 	}
 	return view.reload(index)
 }
 
-// reload requests a tab's first page. Rows already shown stay until the new
+// reload requests a tab's first page: for the first tab, the start of the
+// shared list's load up to listCap. Rows already shown stay until the new
 // ones arrive.
 func (view *View) reload(index int) tea.Cmd {
 	current := &view.tabs[index]
 	current.requested = true
 	current.sequence++
 	current.loading, current.loadingMore, current.moreFailed = true, false, false
+	if index == 0 {
+		view.filling = true
+		view.holding, view.incoming = len(current.loaded) > 0 && !current.stale, nil
+		return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: github.MaximumPageSize}, chain: true})
+	}
 	// Intentional limit: the API caps a page at 100 rows, so past row 100 the
 	// refreshed list is shorter than the old one and the selection falls back
 	// to the same row index, which may be a different PR. The rest pages in
 	// lazily as before.
 	// Ask for as many rows as are loaded (up to the API maximum) so the rows
 	// the user has paged through survive; zero means the default size.
-	return view.fetch(index, github.PageRequest{Limit: min(len(current.pullRequests), github.MaximumPageSize)}, false)
+	return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: min(len(current.pullRequests), github.MaximumPageSize)}})
+}
+
+// pageFetch says which page fetch asks for and what its result does.
+type pageFetch struct {
+	pageRequest github.PageRequest
+	// more appends the page to the rows rather than replacing them.
+	more bool
+	// chain marks a page of the shared list's load up to listCap.
+	chain bool
+	// previous holds the shared rows loaded before this chain page, so the
+	// page that ends the chain can save the whole list to the cache.
+	previous []github.PullRequest
 }
 
 // fetch loads one page of a tab: the repository's list for the first tab, a
 // search for the others. The closure captures copies, so it shares no state
 // with the view.
-func (view *View) fetch(index int, pageRequest github.PageRequest, more bool) tea.Cmd {
+func (view *View) fetch(index int, request pageFetch) tea.Cmd {
 	client, repository, timeouts := view.client, view.repository, view.timeouts
 	query, sequence := view.tabs[index].query, view.tabs[index].sequence
 	cache := view.cache
 	key := listcache.Key{Kind: "repository", Repository: repository, Query: query, Limit: github.DefaultPageSize}
 	started := view.now()
+	request.previous = slices.Clone(request.previous) // the closure must not share the view's rows
 	fresh := func() tea.Msg {
 		ctx, cancel := timeouts.LoadContext()
 		defer cancel()
 		var page github.Page[github.PullRequest]
 		var err error
 		if query == "" {
-			page, err = client.ListPullRequests(ctx, repository, pageRequest)
+			page, err = client.ListPullRequests(ctx, repository, request.pageRequest)
 		} else {
-			page, err = client.SearchPullRequests(ctx, query, pageRequest)
+			page, err = client.SearchPullRequests(ctx, query, request.pageRequest)
 		}
-		if err == nil && !more {
-			if saveError := cache.Save(key, page.Items, started); saveError != nil {
+		if snapshot, save := request.snapshot(query, page); err == nil && save {
+			if saveError := cache.Save(key, snapshot, started); saveError != nil {
 				slog.Debug("save list cache", "err", saveError)
 			}
 		} else if listcache.Denied(err) {
@@ -322,9 +382,9 @@ func (view *View) fetch(index int, pageRequest github.PageRequest, more bool) te
 				slog.Debug("remove list cache", "err", removeError)
 			}
 		}
-		return pullRequestsLoadedMessage{repository: repository, tab: index, sequence: sequence, more: more, page: page, err: err}
+		return pullRequestsLoadedMessage{repository: repository, tab: index, sequence: sequence, more: request.more, chain: request.chain, page: page, err: err}
 	}
-	if cache == nil || more || sequence != 1 {
+	if cache == nil || request.more || sequence != 1 {
 		return fresh
 	}
 	return tea.Sequence(func() tea.Msg {
@@ -334,6 +394,20 @@ func (view *View) fetch(index int, pageRequest github.PageRequest, more bool) te
 		}
 		return pullRequestsLoadedMessage{repository: repository, tab: index, sequence: sequence, cached: true, page: github.Page[github.PullRequest]{Items: items}}
 	}, fresh)
+}
+
+// snapshot is what a fetched page saves to the cache, if anything: a
+// search's first page, or the whole shared list once its last page is in.
+// Pages loaded lazily past the cap are never saved.
+func (request pageFetch) snapshot(query string, page github.Page[github.PullRequest]) ([]github.PullRequest, bool) {
+	if query != "" {
+		return page.Items, !request.more
+	}
+	if !request.chain {
+		return nil, false
+	}
+	rows := slices.Concat(request.previous, page.Items)
+	return rows, page.Next == "" || len(rows) >= listCap
 }
 
 // Update implements userinterface.View.
@@ -393,6 +467,15 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 		current.stale = true
 		current.setLoaded(message.page.Items)
 		current.search.Refresh(view.searchListOf(current))
+		if message.tab == 0 {
+			// A snapshot at the cap may mean the list reached it, so author
+			// tabs search until the live list says otherwise. The shown tab
+			// may have been switched to before the snapshot came, as a tab
+			// that filters, so it loads its search now.
+			view.capped = len(message.page.Items) >= listCap
+			view.filterTabs(true)
+			return view.show(view.active)
+		}
 		return nil
 	}
 	if message.more {
@@ -409,6 +492,9 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 			current.search.Refresh(view.searchListOf(current))
 		}
 		current.moreFailed = message.more // stop auto-paging until R
+		if message.chain {
+			view.listFailed(message.err)
+		}
 
 		failure := fmt.Errorf("load pull requests in %s: %w", view.repository, message.err)
 		if message.tab != view.active {
@@ -417,6 +503,10 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 		return userinterface.Error(terminaltext.SafeError(failure))
 	}
 	current.err = nil
+	if message.chain && view.holding {
+		view.hold(message)
+		return view.continueList(message.page.Next)
+	}
 	current.stale = false
 	current.next = message.page.Next
 	below := current.rowsBelowSelection()
@@ -427,6 +517,9 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 	}
 	current.window.SetRows(len(current.pullRequests))
 	current.search.Refresh(view.searchListOf(current))
+	if message.chain {
+		return view.continueList(current.next)
+	}
 	if message.tab != view.active {
 		return nil // paging resumes when it is shown
 	}
@@ -515,7 +608,7 @@ func (view *View) handleKey(message keys.Message) tea.Cmd {
 	case key.Matches(message, view.globalKeys.Open):
 		return view.browseSelected()
 	case key.Matches(message, view.globalKeys.Refresh):
-		return view.reload(view.active)
+		return view.refresh()
 	default:
 		return nil
 	}
@@ -526,8 +619,8 @@ func (view *View) handleKey(message keys.Message) tea.Cmd {
 func (view *View) switchTab(step int) tea.Cmd {
 	view.active = (view.active + step + len(view.tabs)) % len(view.tabs)
 	view.current().window.SetSize(view.listHeight())
-	if !view.current().requested {
-		return view.show(view.active)
+	if command := view.show(view.active); command != nil {
+		return command
 	}
 	return view.maybeLoadMore()
 }
@@ -540,7 +633,7 @@ func (view *View) maybeLoadMore() tea.Cmd {
 		return nil
 	}
 	current.loadingMore = true
-	return view.fetch(view.active, github.PageRequest{After: current.next}, true)
+	return view.fetch(view.active, pageFetch{pageRequest: github.PageRequest{After: current.next}, more: true})
 }
 
 // openSelected pushes the PR workspace for the selected pull request. It
@@ -586,4 +679,12 @@ func (view *View) browseSelected() tea.Cmd {
 	}
 }
 
-func (view *View) listHeight() int { return max(0, view.height-2) } // minus the tab bar and the header row
+// listHeight is the number of rows under the tab bar, the header row and the
+// shown tab's search warning, if any.
+func (view *View) listHeight() int {
+	height := view.height - 2
+	if view.searches(view.current()) {
+		height--
+	}
+	return max(0, height)
+}

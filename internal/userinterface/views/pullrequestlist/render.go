@@ -23,7 +23,7 @@ func (view *View) Render(width, height int) string {
 
 	var out string
 	switch {
-	case len(current.pullRequests) == 0 && current.loading && !current.stale:
+	case len(current.pullRequests) == 0 && view.tabLoading(current) && !current.stale:
 		out = view.theme.Muted.Render(fmt.Sprintf("Loading pull requests in %s...", view.repositoryName()))
 	case len(current.pullRequests) == 0 && current.err != nil:
 		out = view.errorState(width)
@@ -32,7 +32,11 @@ func (view *View) Render(width, height int) string {
 	default:
 		out = view.table(width, height)
 	}
-	return view.overlayPicker(fit(view.tabBar(width)+"\n"+out, width, height), width, height)
+	top := view.tabBar(width) + "\n"
+	if view.searches(current) {
+		top += view.theme.PullRequestList.SearchWarning.Render(searchWarning) + "\n"
+	}
+	return view.overlayPicker(fit(top+out, width, height), width, height)
 }
 
 // tabBar draws the tab names.
