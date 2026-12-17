@@ -108,7 +108,7 @@ with a visible notice.
 
 ## Checks, merge state and reviewers
 
-In a pull request, the Overview lists the head commit's checks (failing first) in a "Checks (N)" section, reached with `]` / `[`. `:checks` opens the same list as a picker; `enter` opens the selected check in the browser. The header shows conflicts, "behind base" or "blocked" when one stands in the way of merging, and each reviewer with a mark: `✓` approved, `✗` changes requested, `•` commented, `?` requested and not yet reviewed.
+In a pull request, the Overview lists the head commit's checks (failing first) in a "Checks (N)" section, reached with `]` / `[`. `:checks` opens the same list as a picker; `enter` opens the selected check in the browser. A check is not shown once a later run of the same job (same workflow, event and job name) has replaced it; a run from another event is a separate check. The header's "checks passing / failing / running" is worked out from the checks listed: failing if any failed or was cancelled, else running if any is pending, else passing. GitHub's own state is used only when not every check could be listed (for example, more than 100). The header shows conflicts, "behind base" or "blocked" when one stands in the way of merging, and each reviewer with a mark: `✓` approved, `✗` changes requested, `•` commented, `?` requested and not yet reviewed.
 
 ## Editing the title and body
 

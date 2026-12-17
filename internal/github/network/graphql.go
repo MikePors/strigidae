@@ -422,6 +422,11 @@ func mapDetail(node graphqlPullRequestDetail, files []graphqlFile, comments []gr
 		detail.CheckList = mapCheckRuns(kept)
 		// GitHub's total counts the superseded runs; the rows shown do not.
 		detail.CheckTotal -= len(contexts) - len(kept)
+		// GitHub's own state can still count a run that a later run of the same
+		// job replaced, so the shown checks decide, unless some were not fetched.
+		if detail.CheckTotal <= len(detail.CheckList) {
+			detail.Checks = github.CheckStateFromChecks(detail.CheckList)
+		}
 	}
 	for _, label := range node.Labels.Nodes {
 		detail.Labels = append(detail.Labels, github.Label{Name: label.Name, Color: label.Color})
