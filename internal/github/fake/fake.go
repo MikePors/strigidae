@@ -126,6 +126,7 @@ type Client struct {
 	draftChanges   []DraftChange
 	branches       map[github.Repository][]github.Branch
 	labels         map[github.Repository][]github.Label
+	mentionable    map[github.Repository][]string
 	labelAdditions []LabelAddition
 	created        []github.CreatePullRequestInput
 	fileTexts      map[fileTextKey]fileTextEntry
@@ -154,6 +155,7 @@ func New() *Client {
 		merge:          map[github.Repository]MergeSettings{},
 		branches:       map[github.Repository][]github.Branch{},
 		labels:         map[github.Repository][]github.Label{},
+		mentionable:    map[github.Repository][]string{},
 		fileTexts:      map[fileTextKey]fileTextEntry{},
 		blobTexts:      map[blobTextKey]fileTextEntry{},
 	}
