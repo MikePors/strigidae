@@ -63,6 +63,10 @@ type Client interface {
 	// Identifier AddLabels needs. A repository that does not exist yields
 	// ErrNotFound.
 	ListLabels(ctx context.Context, repository Repository, pageRequest PageRequest) (Page[Label], error)
+	// ListMentionableUsers lists the logins GitHub lets the viewer mention in
+	// the repository: the people who work in it, not every account on GitHub.
+	// A repository that does not exist yields ErrNotFound.
+	ListMentionableUsers(ctx context.Context, repository Repository, pageRequest PageRequest) (Page[string], error)
 	// AddLabels puts labels on the pull request. Adding a label it already has
 	// changes nothing. GitHub decides by permissions (triage access or more);
 	// a refusal, or a label that no longer exists, comes back as an error.

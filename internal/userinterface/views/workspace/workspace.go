@@ -400,6 +400,11 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 			return view, nil
 		}
 		return view, view.edited(message)
+	case mentionableUsersMessage:
+		if !view.composeMine(message.origin, message.sequence) {
+			return view, nil
+		}
+		return view, view.mentionableUsersLoaded(message)
 	case postedMessage:
 		// A post is never superseded by a later compose, so it is identified
 		// by owner, repo and number only.

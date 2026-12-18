@@ -1,0 +1,14 @@
+{
+  "data": {
+    "repository": {
+      "mentionableUsers": {
+        "totalCount": 3,
+        "pageInfo": { "hasNextPage": true, "endCursor": "Y3Vyc29yOnYyOpHOAAAAAg==" },
+        "nodes": [
+          { "login": "alice-example" },
+          { "login": "bob-example" }
+        ]
+      }
+    }
+  }
+}

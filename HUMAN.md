@@ -4,6 +4,14 @@ Checks only the maintainer can do, such as live verification against real GitHub
 
 ## Live checks
 
+- [ ] **`@mentions` in comments, against real GitHub** (#349). The tests use the in-memory client, not GitHub's `mentionableUsers` list or its notifications.
+  1. Open a pull request in a repository where other people have commented. Press `C` and write `thanks @` plus the first letters of one commenter's login: the confirmation shows the full login, and after `y` the comment on github.com mentions that person (a link, not plain text).
+  2. Press `C` and mention someone who is in the repository but not on this pull request (a collaborator, by a few letters of the login): strig says `Checking mentions…`, then the confirmation shows the full login. On a large public repository, report how long the check took.
+  3. Mention a handle nobody matches (`@zzzzqq`), and a short prefix several people share: nothing is posted, the status bar names the handle (and the candidates), and `C` opens the editor on your text again. Fix it and post.
+  4. Mention a real GitHub user who is *not* in the repository: it is refused (`matches nobody on this pull request or in owner/name`). Check that is what you want for the people you mention.
+  5. Try a comment with a mention inside `code`, a fenced block and an email address: no check, and it posts as written. Try a reply (`r`) and a new inline comment (`c`) with the same handles.
+  6. Report what worked, anything GitHub refused to list, and a screenshot of the refusal.
+
 - [ ] **Author tabs in the repository list pick from the repository's list, against real GitHub** (#341). The tests use the in-memory client and an injected login, not gh's config or GitHub's search index.
   1. Signed in with `gh auth login` (no `GH_TOKEN` or `GITHUB_TOKEN` set), run `strig -R owner/repo` on a repository where you have an open pull request. Press `l`: the **Me** tab lists your open pull requests with no `from GitHub search` line under the tab bar. Open a new pull request on github.com, press `R`: it shows on **Me** at once (search can take a while to index it).
   2. Quit, run `GH_TOKEN=$(gh auth token) strig -R owner/repo` and press `l`: **Me** says `from GitHub search: recently opened pull requests may be missing` under the tab bar and lists your pull requests from search.
