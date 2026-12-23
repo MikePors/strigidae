@@ -28,28 +28,35 @@ type Result struct {
 	// Problems lists each handle that was not settled, once, in the order
 	// they appear.
 	Problems []Problem
+
+	// inexact is set when some handle was not an exact login in any stage.
+	inexact bool
 }
 
-// NeedsMore reports whether a later stage of logins could still settle a
-// problem: some handle matched nothing so far.
+// NeedsMore reports whether a later stage of logins could still change the
+// outcome: some handle was not matched by an exact login, so it was expanded,
+// ambiguous or unmatched, and a later stage may hold the login as typed.
 func (result Result) NeedsMore() bool {
-	return slices.ContainsFunc(result.Problems, func(problem Problem) bool { return len(problem.Candidates) == 0 })
+	return result.inexact
 }
 
 // Resolve settles each @handle of body against the stages of logins, in
-// order. A handle is settled by the first stage that has an exact match
-// (without regard to case), which keeps it as written, or else exactly one
-// login that starts with it, which replaces it. A stage with several logins
-// that start with the handle makes it ambiguous and ends the search: a later
-// stage is tried only when an earlier one matched nothing. Handles inside
+// order. A handle that is a login in any stage (without regard to case) is
+// kept as written, so a login typed in full is never changed into another.
+// Otherwise the first stage with a match decides: exactly one login that
+// starts with the handle replaces it, and several make it ambiguous and end
+// the search; a later stage is tried only when an earlier one matched
+// nothing. Handles inside
 // code, links and email addresses, and team mentions, are left alone.
 func Resolve(body string, stages ...[]string) Result {
 	var builder strings.Builder
 	var problems []Problem
+	inexact := false
 	last := 0
 	for _, item := range scan(body) {
 		handle := body[item.start:item.end]
-		login, candidates := settle(handle, stages)
+		login, candidates, exact := settle(handle, stages)
+		inexact = inexact || !exact
 		builder.WriteString(body[last:item.start])
 		last = item.end
 		if candidates == nil {
@@ -62,21 +69,23 @@ func Resolve(body string, stages ...[]string) Result {
 		}
 	}
 	builder.WriteString(body[last:])
-	return Result{Body: builder.String(), Problems: problems}
+	return Result{Body: builder.String(), Problems: problems, inexact: inexact}
 }
 
-// settle returns the login for handle. When it cannot, it returns the
+// settle returns the login for handle, and whether handle already was a
+// login in one of the stages. When it cannot settle, it returns the
 // candidates it found, which is a non-nil empty slice for none.
-func settle(handle string, stages [][]string) (login string, candidates []string) {
+func settle(handle string, stages [][]string) (login string, candidates []string, exact bool) {
+	for _, stage := range stages {
+		if slices.ContainsFunc(stage, func(candidate string) bool { return strings.EqualFold(candidate, handle) }) {
+			return handle, nil, true
+		}
+	}
 	lowered := strings.ToLower(handle)
 	for _, stage := range stages {
 		var prefixed []string
 		for _, candidate := range stage {
-			loweredCandidate := strings.ToLower(candidate)
-			switch {
-			case loweredCandidate == lowered:
-				return handle, nil
-			case strings.HasPrefix(loweredCandidate, lowered) && !slices.ContainsFunc(prefixed, func(other string) bool { return strings.EqualFold(other, candidate) }):
+			if strings.HasPrefix(strings.ToLower(candidate), lowered) && !slices.ContainsFunc(prefixed, func(other string) bool { return strings.EqualFold(other, candidate) }) {
 				prefixed = append(prefixed, candidate)
 			}
 		}
@@ -84,10 +93,10 @@ func settle(handle string, stages [][]string) (login string, candidates []string
 		case 0:
 			continue
 		case 1:
-			return prefixed[0], nil
+			return prefixed[0], nil, false
 		default:
-			return "", prefixed
+			return "", prefixed, false
 		}
 	}
-	return "", []string{}
+	return "", []string{}, false
 }

@@ -5,13 +5,18 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/MikePors/strigidae/internal/github"
 	"github.com/MikePors/strigidae/internal/github/fake"
+	"github.com/MikePors/strigidae/internal/golden"
 	"github.com/MikePors/strigidae/internal/mentions"
+	"github.com/MikePors/strigidae/internal/userinterface"
 	"github.com/MikePors/strigidae/internal/userinterface/terminaltext"
+	"github.com/MikePors/strigidae/internal/userinterface/theme"
 )
 
 // repositoryUsersRead counts the reads of the repository's mentionable users.
@@ -28,9 +33,9 @@ func repositoryUsersRead(client *fake.Client) int {
 // The pull request's people in the test data are alice, bob, carol, dave, erin
 // and me.
 
-func TestMentionOfAParticipantIsExpandedWithoutReadingTheRepository(test *testing.T) {
+func TestFullLoginsOfParticipantsAreKeptWithoutReadingTheRepository(test *testing.T) {
 	composer := newComposer(test)
-	composer.body = "thanks @ali, and @BOB\n"
+	composer.body = "thanks @alice, and @BOB\n"
 	composer.press("l", "C")
 	confirmation, ok := composer.lastConfirm()
 	if !ok || confirmation.Text != `Post comment? "thanks @alice, and @BOB"` {
@@ -46,6 +51,20 @@ func TestMentionOfAParticipantIsExpandedWithoutReadingTheRepository(test *testin
 	}
 	if len(composer.view.drafts) != 0 {
 		test.Errorf("draft kept after the post: %v", composer.view.drafts)
+	}
+}
+
+func TestFullLoginOfARepositoryUserBeatsAParticipantsLongerLogin(test *testing.T) {
+	composer := newComposer(test)
+	composer.client.SetMentionableUsers(testRepository, []string{"ali"})
+	composer.body = "@ali"
+	composer.press("l", "C")
+	confirmation, ok := composer.lastConfirm()
+	if !ok || confirmation.Text != `Post comment? "@ali"` {
+		test.Fatalf("confirmation = %q (%v)", confirmation.Text, ok)
+	}
+	if count := repositoryUsersRead(composer.client); count != 1 {
+		test.Errorf("repository users read %d times, want once", count)
 	}
 }
 
@@ -212,9 +231,13 @@ func TestMentionProblemsAreCleanedAndShort(test *testing.T) {
 	if text != want {
 		test.Errorf("text = %q, want %q", text, want)
 	}
+	ambiguousOnly := mentionProblems(github.Repository{Owner: "acme", Name: "widgets"}, problems[:1], 40).Error()
+	if strings.Contains(ambiguousOnly, "stopped") {
+		test.Errorf("unread users blamed for an ambiguity: %q", ambiguousOnly)
+	}
 }
 
-func TestParticipantsAreThePullRequestsPeopleOnce(test *testing.T) {
+func TestParticipantsAreThePullRequestsPeople(test *testing.T) {
 	composer := newComposer(test)
 	got := composer.view.participants()
 	for _, login := range []string{"alice", "bob", "carol", "dave", "erin"} {
@@ -225,4 +248,25 @@ func TestParticipantsAreThePullRequestsPeopleOnce(test *testing.T) {
 	if slices.Contains(got, "") {
 		test.Errorf("empty login in %v", got)
 	}
+}
+
+// TestRefusedMentionGolden shows the refusal in the status bar of the real
+// shell, over the workspace the comment was written in.
+func TestRefusedMentionGolden(test *testing.T) {
+	composer := newComposer(test)
+	detail := testDetail()
+	detail.Comments = append(detail.Comments, github.IssueComment{Author: "alan"})
+	composer.client.SetPullRequest(detail)
+	composer.press("R")
+	composer.body = "ping @zed and @al"
+	composer.press("l", "C")
+	refusal := composer.lastErr()
+	if refusal == nil {
+		test.Fatal("the comment was not refused")
+	}
+	noTick := func(time.Duration, func(time.Time) tea.Msg) tea.Cmd { return nil }
+	model := userinterface.New(composer.view, theme.New(true), userinterface.Options{Tick: noTick, ViewCommands: Commands()})
+	model.Update(tea.WindowSizeMsg{Width: 150, Height: 40})
+	model.Update(userinterface.ErrorMessage{Err: refusal})
+	golden.Assert(test, "mention_refused", model.View().Content, false)
 }

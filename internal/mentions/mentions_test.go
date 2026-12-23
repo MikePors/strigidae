@@ -39,6 +39,9 @@ func TestResolve(test *testing.T) {
 			name: "the later stage can be ambiguous too", body: "@car", stages: [][]string{participants, repository}, want: "@car",
 			wantProblems: []Problem{{Handle: "car", Candidates: []string{"carol-example", "carla-example"}}},
 		},
+		{name: "a login in a later stage beats a prefix in an earlier one", body: "@bob", stages: [][]string{{"bob-smith"}, {"bob"}}, want: "@bob"},
+		{name: "a login in a later stage beats an ambiguity in an earlier one", body: "@al", stages: [][]string{participants, {"al"}}, want: "@al"},
+		{name: "a code span that opens a line is not a fence", body: "```x``` @bob\nmore @bob", stages: [][]string{participants}, want: "```x``` @Bob-Example\nmore @Bob-Example"},
 		{name: "a participant wins over a repository user with the same prefix", body: "@alice", stages: [][]string{participants, repository}, want: "@alice-example"},
 		{
 			name: "several mentions", body: "@bob and @alice-example and @zed", stages: [][]string{participants},
@@ -89,8 +92,10 @@ func TestNeedsMore(test *testing.T) {
 		body string
 		want bool
 	}{
-		{name: "settled", body: "@alice-example", want: false},
-		{name: "ambiguous only", body: "@al", want: false},
+		{name: "exact login", body: "@alice-example", want: false},
+		{name: "no mentions", body: "plain", want: false},
+		{name: "expanded", body: "@alice", want: true},
+		{name: "ambiguous only", body: "@al", want: true},
 		{name: "unmatched", body: "@zed", want: true},
 		{name: "ambiguous and unmatched", body: "@al @zed", want: true},
 	}

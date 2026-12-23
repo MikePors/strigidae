@@ -1,0 +1,40 @@
+open #7 Add retry policy to sync client                                                                                                               
+alice · changes requested · main ← feat/retry · [enhancement] [sync] · reviewers: bob ?, team core ?, carol ✗, dave •                                 
+╭─ Files 0/5 viewed ───────────────────────╮╭─ Overview ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│> Overview                                ││ Description                                                                                            │
+│  Comments (10)                           ││   ## Summary                                                                                           │
+│    M internal/sync/client.go          +25││                                                                                                        │
+│    A internal/sync/retry.go          +214││   This change adds a retry policy to the sync client so transient network failures no longer           │
+│    D internal/sync/legacy.go          -90││   abort a whole run. It replaces the ad-hoc loop in  sync.go  with a small, well-tested helper.        │
+│    R …/retry-policy-and-backoff.md +12 -3││                                                                                                        │
+│    M README.md                      +2 -1││   ### What changed                                                                                     │
+│                                          ││                                                                                                        │
+│                                          ││   • Added  Retry  with exponential backoff and jitter                                                  │
+│                                          ││   • Moved the timeout handling into the helper                                                         │
+│                                          ││   • Deleted the legacy  retryForever  function                                                         │
+│                                          ││                                                                                                        │
+│                                          ││   ### Example                                                                                          │
+│                                          ││                                                                                                        │
+│                                          ││     err := Retry(ctx, 5, func() error {                                                                │
+│                                          ││         return client.Sync(ctx)                                                                        │
+│                                          ││     })                                                                                                 │
+│                                          ││                                                                                                        │
+│                                          ││   ### Notes                                                                                            │
+│                                          ││                                                                                                        │
+│                                          ││   The backoff starts at 100ms and doubles up to a cap of 10s. See the design doc for why jitter        │
+│                                          ││   matters when many clients restart at once, and the follow-up issue for making the policy             │
+│                                          ││   configurable.                                                                                        │
+│                                          ││                                                                                                        │
+│                                          ││   1. Review the helper first                                                                           │
+│                                          ││   2. Then the call sites                                                                               │
+│                                          ││   3. Finally the removed code                                                                          │
+│                                          ││                                                                                                        │
+│                                          ││ Checks (0)                                                                                             │
+│                                          ││ No checks.                                                                                             │
+│                                          ││                                                                                                        │
+│                                          ││ Conversation (6)                                                                                       │
+│                                          ││ alan commented                                                                                         │
+│                                          ││                                                                                                        │
+│                                          ││ bob commented · 2d ago                                                                                 │
+╰──────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ #7  not sent: @zed matches nobody on this pull request or in acme/widgets; @al could be alice, alan (your text is kept)                              

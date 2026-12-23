@@ -5,7 +5,7 @@ Checks only the maintainer can do, such as live verification against real GitHub
 ## Live checks
 
 - [ ] **`@mentions` in comments, against real GitHub** (#349). The tests use the in-memory client, not GitHub's `mentionableUsers` list or its notifications.
-  1. Open a pull request in a repository where other people have commented. Press `C` and write `thanks @` plus the first letters of one commenter's login: the confirmation shows the full login, and after `y` the comment on github.com mentions that person (a link, not plain text).
+  1. Open a pull request in a repository where other people have commented. Press `C` and write `thanks @` plus the first letters of one commenter's login: strig says `Checking mentions…`, the confirmation shows the full login, and after `y` the comment on github.com mentions that person (a link, not plain text).
   2. Press `C` and mention someone who is in the repository but not on this pull request (a collaborator, by a few letters of the login): strig says `Checking mentions…`, then the confirmation shows the full login. On a large public repository, report how long the check took.
   3. Mention a handle nobody matches (`@zzzzqq`), and a short prefix several people share: nothing is posted, the status bar names the handle (and the candidates), and `C` opens the editor on your text again. Fix it and post.
   4. Mention a real GitHub user who is *not* in the repository: it is refused (`matches nobody on this pull request or in owner/name`). Check that is what you want for the people you mention.

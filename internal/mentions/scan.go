@@ -59,7 +59,12 @@ func fenceOf(line string) (character byte, length int, rest string) {
 	}
 	character = trimmed[0]
 	length = runLength(trimmed, 0, character)
-	return character, length, trimmed[length:]
+	rest = trimmed[length:]
+	if character == '`' && strings.Contains(rest, "`") {
+		// A backtick fence's info string has no backtick: this is a code span.
+		return 0, 0, ""
+	}
+	return character, length, rest
 }
 
 func runLength(text string, start int, character byte) int {

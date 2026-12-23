@@ -3,6 +3,7 @@ package workspace
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -134,7 +135,8 @@ func mentionProblems(repository github.Repository, problems []mentions.Problem, 
 		clauses = append(clauses, handle+" could be "+listLogins(problem.Candidates))
 	}
 	text := "not sent: " + strings.Join(clauses, "; ")
-	if unsearched > 0 {
+	// Unread users could only settle a handle that matched nobody.
+	if unsearched > 0 && slices.ContainsFunc(problems, func(problem mentions.Problem) bool { return len(problem.Candidates) == 0 }) {
 		text += fmt.Sprintf(" (the search stopped %d repository users short)", unsearched)
 	}
 	return errors.New(text + " (your text is kept)")
