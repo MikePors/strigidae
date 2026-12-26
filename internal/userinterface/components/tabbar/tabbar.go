@@ -36,9 +36,13 @@ func Render(activeTheme theme.Theme, names []string, active, width int) string {
 
 // RenderWithNote is Render with a note at the right end of the line, such as
 // the list's sort. The note is drawn only while it takes at most half the
-// width; the tabs get what is left. note must be clean.
-func RenderWithNote(activeTheme theme.Theme, names []string, active, width int, note string) string {
+// width. Fallbacks are tried in order until one fits. All notes must be clean.
+func RenderWithNote(activeTheme theme.Theme, names []string, active, width int, note string, fallbacks ...string) string {
 	noteWidth := ansi.StringWidth(note)
+	for 2*(noteWidth+len(gap)) > width && len(fallbacks) > 0 {
+		note, fallbacks = fallbacks[0], fallbacks[1:]
+		noteWidth = ansi.StringWidth(note)
+	}
 	if note == "" || 2*(noteWidth+len(gap)) > width {
 		return Render(activeTheme, names, active, width)
 	}

@@ -48,12 +48,20 @@ func (view *View) tabBar(width int) string {
 			names[i] += " (stale)"
 		}
 	}
-	return tabbar.RenderWithNote(view.theme, names, view.active, width, view.current().sortNote())
+	note := view.current().sortNote()
+	if view.current().hideDrafts {
+		const hidden = "drafts hidden"
+		return tabbar.RenderWithNote(view.theme, names, view.active, width, strings.TrimSpace(hidden+" "+note), hidden)
+	}
+	return tabbar.RenderWithNote(view.theme, names, view.active, width, note)
 }
 
 // emptyText says why the shown tab has no rows.
 func (view *View) emptyText() string {
 	current := view.current()
+	if current.hideDrafts && len(current.loaded) > 0 {
+		return "Only drafts loaded. Run :hide-drafts to show them."
+	}
 	if current.author == "" {
 		return fmt.Sprintf("no open pull requests in %s", view.repositoryName())
 	}

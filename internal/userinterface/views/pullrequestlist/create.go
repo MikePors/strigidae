@@ -68,7 +68,7 @@ type (
 // Commands lists the command names of the pull request list, for the shell to
 // tell a command another view owns from a word that is no command at all.
 func Commands() []string {
-	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandAddLabel, commandMark, commandUnmark, commandSort}
+	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandAddLabel, commandMark, commandUnmark, commandSort, commandHideDrafts}
 }
 
 // CommandNames implements userinterface.CommandLister.
@@ -89,6 +89,12 @@ func (view *View) Command(name, arguments string) (tea.Cmd, bool) {
 		return view.mark(arguments), true
 	case commandUnmark:
 		return view.unmark(), true
+	case commandHideDrafts:
+		current := view.current()
+		current.hideDrafts = !current.hideDrafts
+		current.setLoaded(current.loaded)
+		current.search.Refresh(view.searchListOf(current))
+		return view.maybeLoadMore(), true
 	case commandSort:
 		return view.sort(arguments), true
 	}
