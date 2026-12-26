@@ -102,7 +102,7 @@ type tab struct {
 	requested bool   // the rows were asked for at least once
 
 	// loaded holds the rows as the API returned them; pullRequests holds the
-	// same rows in the order drawn (sorted by order, then stacks under their
+	// visible rows in the order drawn (sorted by order, then stacks under their
 	// parents, see stackOrder), with the indent depth of each in depths.
 	// Everything the user sees or selects goes through pullRequests.
 	stale        bool
@@ -116,9 +116,10 @@ type tab struct {
 	err          error  // the last failed load, cleared by the next success
 	moreFailed   bool   // the last next-page load failed; no auto-retry until R
 
-	window scroll.Window // cursor and top row over pullRequests
-	search search.State
-	order  pullrequestrows.Sort // the `:sort` of this tab; zero keeps GitHub's order
+	window     scroll.Window // cursor and top row over pullRequests
+	search     search.State
+	hideDrafts bool
+	order      pullrequestrows.Sort // the `:sort` of this tab; zero keeps GitHub's order
 }
 
 // View lists one repository's open pull requests.
@@ -181,6 +182,7 @@ func (listBindings *bindings) actions() []keys.Action {
 		{Name: commandAddLabel, Command: commandAddLabel, Arguments: "[name]", Description: "add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels"},
 		{Name: commandMark, Command: commandMark, Arguments: "<text>", Description: "give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark"},
 		{Name: commandUnmark, Command: commandUnmark, Description: "remove the private mark from the pull request under the cursor"},
+		{Name: commandHideDrafts, Command: commandHideDrafts, Description: "toggle hiding draft pull requests in the current tab"},
 		{Name: commandSort, Command: commandSort, Arguments: pullrequestrows.SortArguments, Description: pullrequestrows.SortDescription},
 	}
 }
@@ -338,7 +340,7 @@ func (view *View) reload(index int) tea.Cmd {
 	// lazily as before.
 	// Ask for as many rows as are loaded (up to the API maximum) so the rows
 	// the user has paged through survive; zero means the default size.
-	return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: min(len(current.pullRequests), github.MaximumPageSize)}})
+	return view.fetch(index, pageFetch{pageRequest: github.PageRequest{Limit: min(len(current.loaded), github.MaximumPageSize)}})
 }
 
 // pageFetch says which page fetch asks for and what its result does.
@@ -510,6 +512,7 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 	current.stale = false
 	current.next = message.page.Next
 	below := current.rowsBelowSelection()
+	visibleBefore := len(current.pullRequests)
 	if message.more {
 		current.setLoaded(append(current.loaded, message.page.Items...))
 	} else {
@@ -523,7 +526,8 @@ func (view *View) loaded(message pullRequestsLoadedMessage) tea.Cmd {
 	if message.tab != view.active {
 		return nil // paging resumes when it is shown
 	}
-	if message.more && current.rowsBelowSelection() <= below {
+	// Keep paging past draft-only pages, which add no visible rows.
+	if message.more && len(current.pullRequests) > visibleBefore && current.rowsBelowSelection() <= below {
 		// A sorted tab can put the whole page above the selection, which stays
 		// near the end; asking again would pull in every page from one key.
 		return nil
@@ -544,6 +548,9 @@ func (current *tab) setLoaded(items []github.PullRequest) {
 		selected = pullRequest.Number
 	}
 	current.loaded = items
+	if current.hideDrafts {
+		items = slices.DeleteFunc(slices.Clone(items), func(pr github.PullRequest) bool { return pr.Draft })
+	}
 	current.pullRequests, current.depths = stackOrder(items, current.order)
 	// If the selected PR is gone, stay on the same row (the window clamps it).
 	current.window.SetRows(len(current.pullRequests))

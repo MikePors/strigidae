@@ -47,6 +47,7 @@ The repository's open pull requests (`strig` in a checkout, or `-R owner/name`).
 | `add-label` | none | `:add-label` | add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `mark` | none | `:mark` | give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark |
 | `unmark` | none | `:unmark` | remove the private mark from the pull request under the cursor |
+| `hide-drafts` | none | `:hide-drafts` | toggle hiding draft pull requests in the current tab |
 | `sort` | none | `:sort` | sort the tab's loaded rows in strig: by number, title, author, created, updated, review, checks, comments or draft, ascending unless `desc` follows; `:sort default` goes back to GitHub's order |
 
 ## Dashboard

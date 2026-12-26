@@ -9,6 +9,8 @@ import (
 	"github.com/MikePors/strigidae/internal/userinterface/components/pullrequestrows"
 )
 
+const commandHideDrafts = "hide-drafts"
+
 // commandSort is the :sort command, which the dashboard has too.
 const commandSort = "sort"
 

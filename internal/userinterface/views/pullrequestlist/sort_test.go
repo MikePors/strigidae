@@ -235,3 +235,22 @@ func goldenSortRows(count int) []github.PullRequest {
 	}
 	return rows
 }
+
+func TestHideDrafts(test *testing.T) {
+	rows := makePullRequests(3)
+	for i := range rows {
+		rows[i].Draft = rows[i].Number != 2
+	}
+	view := loadedView(test, fakeWith(rows), nil)
+	for _, want := range [][]int{{2}, {3, 2, 1}} {
+		if _, handled := view.Command("hide-drafts", ""); !handled {
+			test.Fatal("hide-drafts not handled")
+		}
+		if diff := cmp.Diff(want, drawnNumbers(view)); diff != "" {
+			test.Fatal(diff)
+		}
+		if selectedNumber(view) != 2 {
+			test.Fatal("expected #2 selected")
+		}
+	}
+}
