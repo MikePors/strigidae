@@ -4,6 +4,12 @@ Checks only the maintainer can do, such as live verification against real GitHub
 
 ## Live checks
 
+- [ ] **`:commits` in a real terminal against GitHub**. Use a PR that merged its target branch, ideally with two commits touching the same long file.
+  1. Compare the full file list with GitHub’s Files changed tab. Note the current file, line and viewed marks. Run `:commits`, type a filter while it loads and check that `esc` returns you to the same place with the same marks.
+  2. Open the merge commit. Compare its files and hunks with the commit on GitHub. Press `:q` and verify that files brought in only from the target branch stay out of the full PR, including after `R`.
+  3. In a long file, press `G` and refresh with `R`. Check that the cursor stays put. Switch to another commit with the same file via `:commits` and check that the first hunk is visible. Expand hidden lines with `enter` and compare the text and syntax colours with the selected revision.
+  4. Try a fork PR and a PR after a force push. Refresh the full PR before reopening `:commits`. Report any missing commits, unexpected files, cursor jumps or API errors with the PR, commit SHA and a screenshot.
+
 - [ ] **`@mentions` in comments, against real GitHub** (#349). The tests use the in-memory client, not GitHub's `mentionableUsers` list or its notifications.
   1. Open a pull request in a repository where other people have commented. Press `C` and write `thanks @` plus the first letters of one commenter's login: strig says `Checking mentions…`, the confirmation shows the full login, and after `y` the comment on github.com mentions that person (a link, not plain text).
   2. Press `C` and mention someone who is in the repository but not on this pull request (a collaborator, by a few letters of the login): strig says `Checking mentions…`, then the confirmation shows the full login. On a large public repository, report how long the check took.

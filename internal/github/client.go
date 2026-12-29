@@ -14,6 +14,10 @@ type Client interface {
 	// GetPullRequest returns one pull request with all its files, conversation
 	// comments and review summaries.
 	GetPullRequest(ctx context.Context, repository Repository, number int) (PullRequestDetail, error)
+	// ListCommits lists commits belonging to this pull request.
+	ListCommits(ctx context.Context, repository Repository, number int, pageRequest PageRequest) (Page[Commit], error)
+	// CommitPatches returns the files changed by just this commit.
+	CommitPatches(ctx context.Context, repository Repository, sha string) ([]FilePatch, error)
 	// GetDiff returns the raw unified diff of the pull request.
 	GetDiff(ctx context.Context, repository Repository, number int) (string, error)
 	// ListFilePatches returns every file of the pull request with its own

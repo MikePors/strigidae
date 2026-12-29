@@ -147,6 +147,11 @@ func (pane *diffPane) SetFileSpans(side github.DiffSide, objectIdentifier string
 
 func (pane *diffPane) SetDiff(diffState DiffState) {
 	pane.expanding = false // a request made for the diff replaced here
+	// Refreshes retain the parsed diff. A fresh load (such as a commit
+	// switch) must forget the old position even if the path is identical.
+	if diffState.Loading && diffState.Parsed == nil {
+		pane.diffView.SetFile(nil)
+	}
 	pane.state = diffState
 	pane.show()
 }
@@ -183,6 +188,10 @@ func (pane *diffPane) show() {
 				message += "\nThe diff could not be fully parsed: " + pane.state.ParseError.Error()
 			}
 			pane.diffView.SetMessage(message)
+			return
+		}
+		if pane.state.SingleCommit && file.PatchMissing {
+			pane.diffView.SetMessage("GitHub provided no text diff for this file.\nOpen the commit in the browser to inspect it.")
 			return
 		}
 		pane.diffView.SetFile(file)

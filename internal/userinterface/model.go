@@ -316,6 +316,10 @@ func (model *Model) update(message tea.Msg) tea.Cmd {
 	case quitWaitedMessage:
 		return tea.Quit
 	case ConfirmMessage:
+		// A delayed question must never treat a letter typed into a picker as consent.
+		if !message.Notice && model.capturesKeys() {
+			return model.setStatus("Confirmation cancelled while input was active. Retry the action.", statusInfo)
+		}
 		model.resetKeys()
 		model.confirm = newConfirmPrompt(message)
 		return nil

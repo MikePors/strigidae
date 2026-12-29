@@ -71,6 +71,26 @@ stored, never tokens, headers, PR details, or diffs. Summaries can contain priva
 repository information; files are created with owner-only permissions on Unix.
 Missing, corrupt, or unwritable caches do not stop live loading.
 
+## Inspect a single commit
+
+In a pull request, run `:commits`. Type part of a short SHA or commit title to
+filter the list, use the arrow keys to move, and press `enter` to open a commit
+or `esc` to cancel. You can start typing while the list loads. If the request
+fails or returns no commits, press `esc` to close the picker.
+Use `{` and `}` to move between files, or `f` to pick one.
+
+GitHub can return only the latest 250 commits on a large PR. When the list is
+incomplete, the picker shows how many commits loaded out of the total. Filtering
+searches only those commits. If GitHub supplies no text diff for a file, use
+`o` to open the commit in the browser.
+
+The commit view is read-only. Use `:commits` again to switch commits or `:q`
+to return to your place in the full PR. The full view always uses GitHub's PR
+file list and diff against the target branch. Files brought in by a merge can
+appear in that commit without being added to the full PR view.
+GitHub returns at most 3,000 files per commit. Strig warns when the list
+reaches that limit because additional files may be missing.
+
 ## Syntax colours in a diff
 
 Code in a diff is coloured by language, picked from the file name or else from a

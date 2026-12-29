@@ -18,10 +18,10 @@ import (
 	"github.com/MikePors/strigidae/internal/userinterface"
 	"github.com/MikePors/strigidae/internal/userinterface/components/addlabel"
 	"github.com/MikePors/strigidae/internal/userinterface/components/markdown"
-	"github.com/MikePors/strigidae/internal/userinterface/components/picker"
 	"github.com/MikePors/strigidae/internal/userinterface/components/scroll"
 	"github.com/MikePors/strigidae/internal/userinterface/components/search"
 	"github.com/MikePors/strigidae/internal/userinterface/keys"
+	"github.com/MikePors/strigidae/internal/userinterface/terminaltext"
 	"github.com/MikePors/strigidae/internal/userinterface/theme"
 )
 
@@ -169,23 +169,13 @@ type View struct {
 	searchComments bool
 	detailErr      error
 	overview       overview
-	picker         *picker.Model // non-nil while the file picker is open
+	pickerState
 	// labelling is the :add-label in progress or last run, if any; it has its
 	// own picker, which owns the keyboard while it is open.
 	labelling *addlabel.Flow
 	review    reviewFlow // submitting a review (see review.go)
 	merge     mergeFlow  // merging the pull request (see merge.go)
-	// pickerItems are the paths the picker was built from; a choice is
-	// resolved by path because a refresh may replace the file list meanwhile.
-	pickerItems []string
-	pickerPaths []string // raw paths, parallel to pickerItems
-	// pickerChecks is non-nil while the picker lists checks (:checks) rather
-	// than files; it is the sorted list the picker's rows came from.
-	pickerChecks []github.Check
-	// pickerComment supplies a comment context to an action awaiting selection.
-	pickerComment *commentSelection
-	// pickerReaction is non-nil while the shared eight-reaction picker is open.
-	pickerReaction *commentTarget
+	commit    *commitScope
 
 	paneFile   github.ChangedFile // last value given to filePane.SetFile
 	paneWidth  int                // size last given to filePane.SetSize
@@ -245,11 +235,16 @@ func New(client github.Client, repository github.Repository, number int, options
 }
 
 // Title implements userinterface.View.
-func (view *View) Title() string { return fmt.Sprintf("#%d", view.number) }
+func (view *View) Title() string {
+	if view.commit != nil {
+		return terminaltext.Clean(fmt.Sprintf("%.8s", view.commit.list[view.commit.selected].SHA))
+	}
+	return fmt.Sprintf("#%d", view.number)
+}
 
 // Loading implements userinterface.Loader.
 func (view *View) Loading() bool {
-	return view.pullRequestPending || view.diffPending || view.threadPending || view.review.submitting || view.merge.merging || view.labelling.Loading()
+	return view.picker.Loading() || view.pullRequestPending || view.diffPending || view.threadPending || view.review.submitting || view.merge.merging || view.labelling.Loading()
 }
 
 // CapturesKeys implements userinterface.KeyCapturer: the file picker, the verdict
@@ -282,6 +277,9 @@ func (view *View) ShortHelp() []key.Binding {
 // FullHelp implements userinterface.View. It also registers every multi-key sequence the
 // workspace and its file pane react to.
 func (view *View) FullHelp() [][]key.Binding {
+	if view.commit != nil {
+		return view.commitHelp()
+	}
 	if view.visualActive() && !view.labelling.CapturesKeys() {
 		return [][]key.Binding{view.CapturedBindings()}
 	}
@@ -347,6 +345,9 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		}
 		return view, view.noteEdited(message)
 	case userinterface.LocalThreadsMessage:
+		if view.commit != nil {
+			return view, nil
+		}
 		view.localThreads = message.Threads
 		view.setPaneThreads()
 		view.layout()
@@ -356,6 +357,10 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		view.overview.invalidate()
 		view.filePane.SetTheme(view.theme)
 		view.layout()
+	case commitsLoadedMessage:
+		return view, view.commitsLoaded(message)
+	case commitDiffMessage:
+		return view, view.commitLoaded(message)
 	case pullRequestLoadedMessage:
 		if !view.mine(message.owner, message.repository, message.number, message.sequence) || message.generation != view.detailGeneration {
 			return view, nil
@@ -497,6 +502,9 @@ func (view *View) update(message tea.Msg) (userinterface.View, tea.Cmd) {
 		}
 		return view, view.search.Prompt(message, view.searchList())
 	case keys.Message:
+		if view.picker != nil {
+			return view, nil
+		} // the picker accepts raw keys only
 		if view.visualActive() {
 			return view, view.visualKey(message)
 		}

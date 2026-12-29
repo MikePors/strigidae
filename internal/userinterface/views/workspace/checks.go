@@ -123,8 +123,7 @@ func (view *View) checksCommand() tea.Cmd {
 	for i, check := range checks {
 		items[i] = checkLabel(view.theme, check, nameWidth)
 	}
-	view.pickerChecks = checks
-	view.picker = picker.New(view.theme, "Checks", items)
+	view.pickerState = pickerState{picker: picker.New(view.theme, "Checks", items), pickerChecks: checks}
 	if more := max(view.detail.CheckTotal, len(checks)) - len(checks); more > 0 {
 		view.picker.SetNote(fmt.Sprintf("and %d more", more))
 	}
