@@ -31,7 +31,7 @@ Movement, search and help defaults shared by the views. Each key applies where t
 | `previous-match` | `N` |  | previous match |
 | `cancel` | `esc` |  | cancel / clear |
 | `help` | `?` |  | toggle help |
-| `command-line` | `:` |  | command line (:q close, :qa quit) |
+| `command-line` | `:` |  | command line (:help commands, :q close, :qa quit) |
 
 ## Pull request list
 

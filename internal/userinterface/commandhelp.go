@@ -3,6 +3,8 @@ package userinterface
 import (
 	"strings"
 
+	"charm.land/lipgloss/v2"
+
 	"github.com/MikePors/strigidae/internal/userinterface/terminaltext"
 )
 
@@ -48,11 +50,7 @@ func (model *Model) commandHelpLines(width int) []string {
 		if len(lines) > 0 {
 			lines = append(lines, "")
 		}
-		usage := ":" + command.Name
-		if command.Arguments != "" {
-			usage += " " + command.Arguments
-		}
-		for _, line := range wrapWords(terminaltext.Clean(usage), width) {
+		for _, line := range wrapWords(commandUsage(command), width) {
 			lines = append(lines, model.theme.HelpKey.Render(line))
 		}
 		lines = append(lines, "")
@@ -68,6 +66,72 @@ func (model *Model) commandHelpLines(width int) []string {
 				lines = append(lines, model.theme.HelpDescription.Render(line))
 			}
 		}
+	}
+	return lines
+}
+
+// commandUsage is how a command is written on the command line.
+func commandUsage(command CommandHelp) string {
+	usage := ":" + command.Name
+	if command.Arguments != "" {
+		usage += " " + command.Arguments
+	}
+	return terminaltext.Clean(usage)
+}
+
+// commandListLines lays out every command under the name of its view, in the
+// order the views first appear, each with its usage and description. With room
+// for a description column of at least minimumDescriptionWidth the usages
+// share one column; otherwise each description is stacked under its usage.
+func (model *Model) commandListLines(width int) []string {
+	var views []string
+	byView := map[string][]CommandHelp{}
+	usageWidth := 0
+	for _, command := range model.allCommandHelp() {
+		if _, seen := byView[command.View]; !seen {
+			views = append(views, command.View)
+		}
+		byView[command.View] = append(byView[command.View], command)
+		usageWidth = max(usageWidth, lipgloss.Width(commandUsage(command)))
+	}
+	const gap = 2
+	stacked := width-usageWidth-gap < minimumDescriptionWidth
+	var lines []string
+	for index, view := range views {
+		if index > 0 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, model.theme.HelpSection.Render(terminaltext.Clean(view)))
+		for _, command := range byView[view] {
+			lines = append(lines, model.commandListRow(command, usageWidth, width, stacked)...)
+		}
+	}
+	return lines
+}
+
+// commandListRow is one command: its usage and wrapped description side by
+// side, or the description on the lines under the usage when stacked.
+func (model *Model) commandListRow(command CommandHelp, usageWidth, width int, stacked bool) []string {
+	usage := commandUsage(command)
+	description := terminaltext.Clean(command.Description)
+	var lines []string
+	if stacked {
+		for _, line := range wrapWords(usage, width) {
+			lines = append(lines, model.theme.HelpKey.Render(line))
+		}
+		indent := strings.Repeat(" ", stackedIndent)
+		for _, line := range wrapWords(description, width-stackedIndent) {
+			lines = append(lines, indent+model.theme.HelpDescription.Render(line))
+		}
+		return lines
+	}
+	const gap = 2
+	descriptionLines := wrapWords(description, width-usageWidth-gap)
+	pad := strings.Repeat(" ", usageWidth-lipgloss.Width(usage)+gap)
+	lines = append(lines, model.theme.HelpKey.Render(usage)+pad+model.theme.HelpDescription.Render(descriptionLines[0]))
+	indent := strings.Repeat(" ", usageWidth+gap)
+	for _, line := range descriptionLines[1:] {
+		lines = append(lines, indent+model.theme.HelpDescription.Render(line))
 	}
 	return lines
 }

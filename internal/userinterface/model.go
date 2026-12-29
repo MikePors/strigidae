@@ -580,6 +580,8 @@ func (model *Model) helpLines() []string {
 		return model.commandHelpLines(width)
 	case helpConfig:
 		return helpConfigLines(model.theme, model.options, width)
+	case helpCommands:
+		return model.commandListLines(width)
 	case helpKeys:
 	}
 	return helpBody(model.theme, model.top().Title(), model.keys.FullHelp(), model.top().FullHelp(), width)

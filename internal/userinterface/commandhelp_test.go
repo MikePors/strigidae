@@ -1,6 +1,7 @@
 package userinterface
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -132,5 +133,73 @@ func TestSharedCommandHelpShowsEveryView(test *testing.T) {
 		if !strings.Contains(screen(model), want) {
 			test.Errorf("help lacks %q", want)
 		}
+	}
+}
+
+// commandListFixture is a model with commands in two views, a command shared
+// by both and a configured plugin.
+func commandListFixture(width, height int) *Model {
+	model := sizedModel(width, height)
+	model.commandHelp = []CommandHelp{
+		{Name: "merge", Arguments: "[method]", Description: "merge the pull request", View: "Pull request workspace"},
+		{Name: "copy-url", Description: "copy the selected row", View: "Dashboard"},
+		{Name: "copy-url", Description: "copy the open pull request", View: "Pull request workspace"},
+	}
+	model.pluginCommands = []PluginCommand{{Name: "ask", Description: "ask a question about the lines", Target: config.TargetLines}}
+	return model
+}
+
+func TestHelpCommandsListsEveryCommandOncePerView(test *testing.T) {
+	model := commandListFixture(120, 80)
+	enterLine(model, "help commands")
+	if !model.showHelp || model.helpContent != helpCommands {
+		test.Fatal("help commands did not open the command list")
+	}
+	text := screen(model)
+	if !strings.HasPrefix(strings.Join(strings.Fields(strings.Split(text, "\n")[0]), " "), "Help: commands ?") {
+		test.Errorf("title line = %q", strings.Split(text, "\n")[0])
+	}
+	body := ansi.Strip(strings.Join(model.helpLines(), "\n"))
+	flat := strings.Join(strings.Fields(body), " ") // a description may wrap
+	for _, command := range model.allCommandHelp() {
+		if !strings.Contains(flat, commandUsage(command)+" "+command.Description) {
+			test.Errorf("command %q (%s) is not listed with its description", commandUsage(command), command.View)
+		}
+	}
+	if got := strings.Count(body, ":copy-url"); got != 2 {
+		test.Errorf(":copy-url listed %d times, want once per view (2)", got)
+	}
+	for _, heading := range []string{"Every view", "Dashboard", "Pull request workspace"} {
+		if got := strings.Count(body, heading+"\n"); got != 1 {
+			test.Errorf("heading %q appears %d times, want 1", heading, got)
+		}
+	}
+	if !strings.Contains(body, ":ask [arguments]") {
+		test.Errorf("the configured plugin is not listed:\n%s", body)
+	}
+}
+
+func TestHelpCommandsIsATopicAndWorksFromEveryView(test *testing.T) {
+	model := commandListFixture(120, 40)
+	enterLine(model, "help")
+	if !strings.Contains(screen(model), "commands") {
+		test.Errorf(":help does not list the commands topic:\n%s", screen(model))
+	}
+	press(model, "esc")
+	for _, view := range []string{"list", "dashboard", "workspace"} {
+		model.stack = []View{newFake(view)}
+		enterLine(model, "help commands")
+		if !model.showHelp || model.helpContent != helpCommands {
+			test.Errorf("%s: help commands did not open", view)
+		}
+		press(model, "esc")
+	}
+}
+
+func TestHelpCommandsGoldens(test *testing.T) {
+	for _, size := range []struct{ width, height int }{{100, 24}, {40, 30}} {
+		model := commandListFixture(size.width, size.height)
+		enterLine(model, "help commands")
+		golden.Assert(test, fmt.Sprintf("help_commands_%d", size.width), screen(model), false)
 	}
 }

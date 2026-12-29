@@ -1,14 +1,14 @@
-Help  ? / esc to close  13–23 of 23                               
-                                                                  
-  zb       cursor line to the bottom            F11      action 11
-                                                                  
-  enter    open / select                                          
-  o        open in browser                                        
-  R        refresh                                                
-                                                                  
-  esc      cancel / clear                                         
-  ?        toggle help                                            
-  :        command line (:q close, :qa quit)                      
-  tab      complete on the : line                                 
-  1-9      count: 11j, 3], 42G                                    
+Help  ? / esc to close  27–37 of 37
+                                   
+  F1       action 1                
+  F2       action 2                
+  F3       action 3                
+  F4       action 4                
+  F5       action 5                
+  F6       action 6                
+  F7       action 7                
+  F8       action 8                
+  F9       action 9                
+  F10      action 10               
+  F11      action 11               
  v  ? help  zq test sequence                                          
