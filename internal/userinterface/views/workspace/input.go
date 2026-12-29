@@ -122,7 +122,7 @@ func (view *View) stepFile(delta int) {
 	}
 	// Hidden files are skipped: count along the shown file entries.
 	var before, after []int
-	for _, entry := range view.rows[1:] {
+	for _, entry := range view.rows {
 		if entry <= 0 {
 			continue
 		}
@@ -141,6 +141,9 @@ func (view *View) stepFile(delta int) {
 }
 
 func (view *View) openBrowser() tea.Cmd {
+	if view.commit != nil {
+		return view.openAddress(view.commit.list[view.commit.selected].URL)
+	}
 	if view.detail == nil || view.detail.URL == "" {
 		return userinterface.Info("pull request not loaded yet")
 	}

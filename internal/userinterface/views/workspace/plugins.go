@@ -23,7 +23,17 @@ const excerptMargin = 3
 // entry per configured plugin. A built-in command name is found first, so a
 // plugin can never shadow one (cmd/strig refuses such a config at startup).
 func (view *View) entries() []actionEntry {
-	return append(view.bind.entries(), view.pluginEntries()...)
+	entries := view.bind.entries()
+	if view.commit != nil {
+		var allowed []actionEntry
+		for _, entry := range entries {
+			if entry.inCommit {
+				allowed = append(allowed, entry)
+			}
+		}
+		return allowed
+	}
+	return append(entries, view.pluginEntries()...)
 }
 
 // pluginEntries makes the registry entries of the plugin commands. They have

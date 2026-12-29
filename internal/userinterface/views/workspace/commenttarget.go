@@ -104,9 +104,10 @@ func (view *View) openCommentTargetPicker(chosen actionEntry, call invocation) {
 	for i, target := range targets {
 		items[i] = commentTargetLabel(target, pickerLabelWidth(view.width))
 	}
-	view.pickerComment = &commentSelection{action: chosen, call: call, targets: targets}
-	view.pickerReaction, view.pickerChecks = nil, nil
-	view.picker = picker.New(view.theme, chosen.commentPickerTitle, items)
+	view.pickerState = pickerState{
+		picker:        picker.New(view.theme, chosen.commentPickerTitle, items),
+		pickerComment: &commentSelection{action: chosen, call: call, targets: targets},
+	}
 }
 
 func (view *View) overviewCommentTargets() []commentTarget {

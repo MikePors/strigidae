@@ -47,6 +47,9 @@ func (view *View) viewedCount() int {
 
 // filesTitle is the Files pane title, with review progress once files exist.
 func (view *View) filesTitle() string {
+	if view.commit != nil {
+		return fmt.Sprintf("Files (%d)", len(view.files()))
+	}
 	if count := len(view.files()); count > 0 {
 		return fmt.Sprintf("Files %d/%d viewed", view.viewedCount(), count)
 	}

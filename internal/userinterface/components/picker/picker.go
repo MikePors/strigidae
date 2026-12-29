@@ -37,13 +37,16 @@ type Result struct {
 // Model is a filterable list. Matching is a case-insensitive subsequence test,
 // so "wsgo" finds "views/workspace/workspace.go".
 type Model struct {
-	theme   theme.Theme
-	title   string
-	items   []string
-	query   []rune
-	matches []int         // indexes into items
-	window  scroll.Window // cursor and top row over matches
-	note    string        // muted explanation under the items, if any
+	theme        theme.Theme
+	title        string
+	items        []string
+	query        []rune
+	matches      []int         // indexes into items
+	window       scroll.Window // cursor and top row over matches
+	keepStart    bool
+	loading      bool
+	emptyMessage string
+	note         string // muted explanation under the items, if any
 }
 
 // New returns a picker over items.
@@ -52,6 +55,30 @@ func New(activeTheme theme.Theme, title string, items []string) *Model {
 	model.refilter()
 	return model
 }
+
+// NewLoading opens a picker that accepts filter text before its items arrive.
+func NewLoading(activeTheme theme.Theme, title string) *Model {
+	return &Model{theme: activeTheme, title: title, loading: true}
+}
+
+// Loading reports whether the picker is waiting for its items.
+func (model *Model) Loading() bool { return model != nil && model.loading }
+
+// SetItems fills the picker, preserving any filter typed while it was loading.
+func (model *Model) SetItems(title string, items []string) {
+	model.title, model.items, model.loading = title, items, false
+	model.emptyMessage = ""
+	model.refilter()
+}
+
+// SetEmpty ends loading without releasing input or making the message selectable.
+func (model *Model) SetEmpty(message string) {
+	model.SetItems(model.title, nil)
+	model.emptyMessage = message
+}
+
+// KeepStart truncates long labels at the end so leading identifiers stay visible.
+func (model *Model) KeepStart() { model.keepStart = true }
 
 // SetNote sets a muted line of explanation drawn under the items, for example
 // why some choices are missing.
@@ -152,14 +179,23 @@ func (model *Model) Render(width, height int) string {
 		query = ansi.TruncateLeft(query, over+1, "…") // keep the tail of a long query visible
 	}
 	lines = append(lines, model.theme.Title.Render("> ")+model.theme.Normal.Render(query)+model.theme.Muted.Render("▏"))
-	if len(model.matches) == 0 {
+	switch {
+	case model.loading:
+		lines = append(lines, model.theme.Muted.Render("Loading…"))
+	case model.emptyMessage != "":
+		lines = append(lines, model.theme.Muted.Render(ansi.Truncate(model.emptyMessage, inner-2, "…")))
+	case len(model.matches) == 0:
 		lines = append(lines, model.theme.Muted.Render("no matches"))
 	}
 	model.window.SetSize(rows)
 	for i := model.window.Top(); i < len(model.matches) && i < model.window.Top()+rows; i++ {
 		label := model.items[model.matches[i]]
 		if over := ansi.StringWidth(label) - (inner - 4); over > 0 {
-			label = ansi.TruncateLeft(label, over+1, "…") // keep the file name visible
+			if model.keepStart {
+				label = ansi.Truncate(label, inner-4, "…")
+			} else {
+				label = ansi.TruncateLeft(label, over+1, "…") // keep the file name visible
+			}
 		}
 		if i == model.window.Cursor() {
 			lines = append(lines, model.theme.OverlayItemFocus.Render(pad("> "+label, inner-2)))

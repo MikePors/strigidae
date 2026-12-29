@@ -65,6 +65,8 @@ type actionEntry struct {
 	// The command must return its notices directly or in a tea.Batch: the
 	// root ties those to the plugin's pull request and sees nothing deeper.
 	pluginsMayRun bool
+	// inCommit enables this action in the read-only single-commit view.
+	inCommit bool
 	// applies, if set, says whether a key reaches the entry in the view's
 	// current state; otherwise the key falls through to what is behind it.
 	applies func(*View) bool
@@ -97,24 +99,29 @@ func (workspaceBindings *bindings) entries() []actionEntry {
 	editRule, deleteRule := commentRuleFor(changeEdit), commentRuleFor(changeDelete)
 	return []actionEntry{
 		{
-			Action: keys.Action{Name: "focus-files-pane", Binding: &workspaceBindings.PaneLeft},
-			run:    laidOut(func(view *View, _ invocation) { view.focus = paneFiles }),
+			Action:   keys.Action{Name: "focus-files-pane", Binding: &workspaceBindings.PaneLeft},
+			inCommit: true,
+			run:      laidOut(func(view *View, _ invocation) { view.focus = paneFiles }),
 		},
 		{
-			Action: keys.Action{Name: "focus-right-pane", Binding: &workspaceBindings.PaneRight},
-			run:    laidOut(func(view *View, _ invocation) { view.focus = paneRight }),
+			Action:   keys.Action{Name: "focus-right-pane", Binding: &workspaceBindings.PaneRight},
+			inCommit: true,
+			run:      laidOut(func(view *View, _ invocation) { view.focus = paneRight }),
 		},
 		{
-			Action: keys.Action{Name: "next-file", Binding: &workspaceBindings.NextFile},
-			run:    laidOut(func(view *View, call invocation) { view.stepFile(call.message.Repeat()) }),
+			Action:   keys.Action{Name: "next-file", Binding: &workspaceBindings.NextFile},
+			inCommit: true,
+			run:      laidOut(func(view *View, call invocation) { view.stepFile(call.message.Repeat()) }),
 		},
 		{
-			Action: keys.Action{Name: "previous-file", Binding: &workspaceBindings.PreviousFile},
-			run:    laidOut(func(view *View, call invocation) { view.stepFile(-call.message.Repeat()) }),
+			Action:   keys.Action{Name: "previous-file", Binding: &workspaceBindings.PreviousFile},
+			inCommit: true,
+			run:      laidOut(func(view *View, call invocation) { view.stepFile(-call.message.Repeat()) }),
 		},
 		{
-			Action: keys.Action{Name: "file-picker", Binding: &workspaceBindings.FilePicker},
-			run:    laidOut(func(view *View, _ invocation) { view.openPicker() }),
+			Action:   keys.Action{Name: "file-picker", Binding: &workspaceBindings.FilePicker},
+			inCommit: true,
+			run:      laidOut(func(view *View, _ invocation) { view.openPicker() }),
 		},
 		{
 			Action: keys.Action{Name: "next-section", Binding: &workspaceBindings.NextSection}, applies: onOverview,
@@ -273,6 +280,12 @@ func (workspaceBindings *bindings) entries() []actionEntry {
 			run: func(view *View, _ invocation) tea.Cmd { return view.deleteNote() },
 		},
 		{
+			Action:   keys.Action{Name: "commits", Command: "commits", Description: "filter pull request commits and open one read-only with enter. :q returns to the full pull request"},
+			inCommit: true,
+			level:    levelPullRequest,
+			run:      func(view *View, _ invocation) tea.Cmd { return view.commitsCommand() },
+		},
+		{
 			Action:        keys.Action{Name: "checks", Command: "checks", Description: "list the head commit's checks, failing first; enter opens the selected check in the browser"},
 			level:         levelPullRequest,
 			pluginsMayRun: true,
@@ -280,6 +293,7 @@ func (workspaceBindings *bindings) entries() []actionEntry {
 		},
 		{
 			Action:        keys.Action{Name: "copy-filename", Command: "copy-filename", Description: "copy the selected file's path to the clipboard"},
+			inCommit:      true,
 			level:         levelFile,
 			pluginsMayRun: true,
 			run:           func(view *View, _ invocation) tea.Cmd { return view.copyFilename() },

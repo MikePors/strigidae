@@ -116,8 +116,15 @@ type ChangedFile struct {
 	Viewed ViewedState
 }
 
-// FilePatch is one file of a pull request with its own patch, from the pull
-// request's file list.
+// CommitFileLimit is the most files GitHub returns for one commit.
+const CommitFileLimit = 3000
+
+// Commit identifies a commit in a pull request.
+type Commit struct {
+	SHA, Headline, URL string
+}
+
+// FilePatch is one file of a pull request or commit with its own patch.
 type FilePatch struct {
 	Path string
 	// PreviousPath is the path before a rename or copy; empty otherwise.

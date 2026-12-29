@@ -28,7 +28,10 @@ func (view *View) hidden(file github.ChangedFile) bool {
 
 // shownEntries returns the entries the Files pane lists.
 func (view *View) shownEntries() []int {
-	rows := []int{0, commentsEntry}
+	var rows []int
+	if view.commit == nil {
+		rows = []int{0, commentsEntry}
+	}
 	for i, file := range view.files() {
 		if !view.hidden(file) {
 			rows = append(rows, i+1)

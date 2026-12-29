@@ -6,6 +6,9 @@ import (
 
 // files returns the changed files, or nil before the pull request loads.
 func (view *View) files() []github.ChangedFile {
+	if view.commit != nil {
+		return view.commit.files
+	}
 	if view.detail == nil {
 		return nil
 	}
