@@ -179,20 +179,34 @@ func TestHelpCommandsListsEveryCommandOncePerView(test *testing.T) {
 	}
 }
 
-func TestHelpCommandsIsATopicAndWorksFromEveryView(test *testing.T) {
+func TestHelpListsTheCommandsTopic(test *testing.T) {
 	model := commandListFixture(120, 40)
 	enterLine(model, "help")
 	if !strings.Contains(screen(model), "commands") {
 		test.Errorf(":help does not list the commands topic:\n%s", screen(model))
 	}
-	press(model, "esc")
-	for _, view := range []string{"list", "dashboard", "workspace"} {
-		model.stack = []View{newFake(view)}
-		enterLine(model, "help commands")
-		if !model.showHelp || model.helpContent != helpCommands {
-			test.Errorf("%s: help commands did not open", view)
+}
+
+// Plugin text is configured by the user and reaches the page through the
+// command list, so it must not carry an escape to the terminal.
+func TestHelpCommandsCleansUntrustedText(test *testing.T) {
+	model := commandListFixture(120, 80)
+	model.pluginCommands = []PluginCommand{{Name: "ask", Description: "explain \x1b[31mthis"}}
+	model.commandHelp = append(model.commandHelp, CommandHelp{Name: "x\x1b[31my", Arguments: "[a\x1b[32mb]", Description: "d", View: "View\x1b[33mName"})
+	enterLine(model, "help commands")
+	// Clean turns the escape byte into a space, leaving the rest as plain text.
+	text := strings.Join(strings.Fields(screen(model)), " ")
+	for _, want := range []string{"explain [31mthis", ":x [31my [a [32mb]", "View [33mName"} {
+		if !strings.Contains(text, want) {
+			test.Errorf("page lacks the cleaned text %q:\n%s", want, screen(model))
 		}
-		press(model, "esc")
+	}
+	for _, line := range model.helpLines() {
+		for _, injected := range []string{"\x1b[31m", "\x1b[32m", "\x1b[33m"} {
+			if strings.Contains(line, injected) {
+				test.Errorf("untrusted styling reached the page: %q", line)
+			}
+		}
 	}
 }
 

@@ -63,9 +63,21 @@ func TestHelpCommandsListsEveryViewCommandFromEveryView(test *testing.T) {
 			if !strings.Contains(text, "Help: commands") {
 				test.Fatalf("the command list did not open:\n%s", text)
 			}
+			// The headings are written out so that a view dropped from
+			// viewCommandHelp cannot also drop out of the expectation.
+			for _, heading := range []string{"Every view", "Pull request list", "Dashboard", "Pull request workspace"} {
+				if !strings.Contains(text, heading) {
+					test.Errorf("view %q has no group on the page", heading)
+				}
+			}
 			for _, command := range viewCommandHelp() {
-				if !strings.Contains(text, ":"+command.Name) {
-					test.Errorf("command %s (%s) is not listed", command.Name, command.View)
+				usage := ":" + command.Name
+				if command.Arguments != "" {
+					usage += " " + command.Arguments
+				}
+				want := strings.Join(strings.Fields(usage+" "+command.Description), " ")
+				if !strings.Contains(text, want) {
+					test.Errorf("command %s (%s) is not listed with its usage and description", command.Name, command.View)
 				}
 			}
 		})

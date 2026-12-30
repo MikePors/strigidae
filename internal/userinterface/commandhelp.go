@@ -79,6 +79,9 @@ func commandUsage(command CommandHelp) string {
 	return terminaltext.Clean(usage)
 }
 
+// commandListGap is the space between the usage column and the descriptions.
+const commandListGap = 2
+
 // commandListLines lays out every command under the name of its view, in the
 // order the views first appear, each with its usage and description. With room
 // for a description column of at least minimumDescriptionWidth the usages
@@ -94,8 +97,7 @@ func (model *Model) commandListLines(width int) []string {
 		byView[command.View] = append(byView[command.View], command)
 		usageWidth = max(usageWidth, lipgloss.Width(commandUsage(command)))
 	}
-	const gap = 2
-	stacked := width-usageWidth-gap < minimumDescriptionWidth
+	stacked := width-usageWidth-commandListGap < minimumDescriptionWidth
 	var lines []string
 	for index, view := range views {
 		if index > 0 {
@@ -125,11 +127,10 @@ func (model *Model) commandListRow(command CommandHelp, usageWidth, width int, s
 		}
 		return lines
 	}
-	const gap = 2
-	descriptionLines := wrapWords(description, width-usageWidth-gap)
-	pad := strings.Repeat(" ", usageWidth-lipgloss.Width(usage)+gap)
+	descriptionLines := wrapWords(description, width-usageWidth-commandListGap)
+	pad := strings.Repeat(" ", usageWidth-lipgloss.Width(usage)+commandListGap)
 	lines = append(lines, model.theme.HelpKey.Render(usage)+pad+model.theme.HelpDescription.Render(descriptionLines[0]))
-	indent := strings.Repeat(" ", usageWidth+gap)
+	indent := strings.Repeat(" ", usageWidth+commandListGap)
 	for _, line := range descriptionLines[1:] {
 		lines = append(lines, indent+model.theme.HelpDescription.Render(line))
 	}

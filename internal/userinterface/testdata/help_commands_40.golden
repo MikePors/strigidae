@@ -24,7 +24,7 @@ Help: commands  ? / esc to close  1–27 o
       open a help overlay: `:help` lists
       the topics, `:help keys` is the   
       key help, `:help config` lists the
-      options, `:help <command>`        
+      options, `:help commands` lists   
+      the commands, `:help <command>`   
       describes a command; prefix the   
-      command with `:` if its name is   
  v  ? help  zq test sequence            
