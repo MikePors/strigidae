@@ -47,6 +47,7 @@ The repository's open pull requests (`strig` in a checkout, or `-R owner/name`).
 | `add-label` | none | `:add-label` | add a label to the pull request under the cursor, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `mark` | none | `:mark` | give the pull request under the cursor a private mark: `:mark <text>` replaces any existing mark |
 | `unmark` | none | `:unmark` | remove the private mark from the pull request under the cursor |
+| `hide-drafts` | none | `:hide-drafts` | toggle hiding draft pull requests in the current tab |
 | `sort` | none | `:sort` | sort the tab's loaded rows in strig: by number, title, author, created, updated, review, checks, comments or draft, ascending unless `desc` follows; `:sort default` goes back to GitHub's order |
 
 ## Dashboard
@@ -107,6 +108,7 @@ An open pull request: Overview, Files and Comments panes, and the diff.
 | `add-label` | none | `:add-label` | add a label to the pull request, after a y/N: `:add-label <name>` names it, `:add-label` alone picks from the repository's labels |
 | `note` | none | `:note` | write a private note on this pull request in $EDITOR; it stays on this computer and is shown on the Overview |
 | `note-delete` | none | `:note-delete` | delete this pull request's private note, after a y/N |
+| `commits` | none | `:commits` | filter pull request commits and open one read-only with enter. :q returns to the full pull request |
 | `checks` | none | `:checks` | list the head commit's checks, failing first; enter opens the selected check in the browser |
 | `copy-filename` | none | `:copy-filename` | copy the selected file's path to the clipboard |
 | `copy-url` | none | `:copy-url` | copy the pull request's URL to the clipboard |

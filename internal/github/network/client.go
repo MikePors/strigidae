@@ -162,8 +162,11 @@ func (tracker *limitTracker) resetFor(resource string) time.Time {
 	return tracker.resets[resource]
 }
 
-// CacheAccount returns the locally known account, or empty when credentials
-// override gh's active account. No credential material enters the cache key.
+// CacheAccount returns the locally known account: the login gh's config
+// records for the host (hosts.<host>.user) when the token is gh's own, or
+// empty when credentials override gh's active account. It keys the list cache
+// and resolves @me in repository tabs. No credential material enters the
+// cache key.
 func (client *Client) CacheAccount() string { return client.cacheAccount }
 
 func cacheAccount(configuration *ghconfig.Config, host, source string) string {

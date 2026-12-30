@@ -157,21 +157,26 @@ func (view *View) edited(message editedMessage) tea.Cmd {
 	}
 	// Kept until the post succeeds, so declining or a failure loses nothing.
 	view.drafts[message.target.draftKey()] = body
+	return view.checkMentions(message.target, body)
+}
+
+// send goes on with a body whose mentions are settled.
+func (view *View) send(target target, body string) tea.Cmd {
 	// A pending comment is a private draft, so it is sent without asking;
 	// sendEdit asks before changing a published one.
-	switch message.target.kind {
+	switch target.kind {
 	case kindInline, kindEdit:
 		// The diff being reloaded does not matter now: the head check in the
 		// send covers it. The text stays a draft if the send is refused.
 		if busy := view.guardState().busy(writeComment); busy != nil {
 			return busy
 		}
-		if message.target.kind == kindInline {
-			return view.sendInline(message.target, body)
+		if target.kind == kindInline {
+			return view.sendInline(target, body)
 		}
-		return view.sendEdit(message.target, body)
+		return view.sendEdit(target, body)
 	}
-	return userinterface.Confirm(view.question(message.target, body), view.agreed(postKind(message.target), view.post(message.target, body)))
+	return userinterface.Confirm(view.question(target, body), view.agreed(postKind(target), view.post(target, body)))
 }
 
 // postKind is the write kind of posting a reply or a top-level comment.

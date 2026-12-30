@@ -30,6 +30,8 @@ const (
 	MethodListPullRequests   = "ListPullRequests"
 	MethodSearchPullRequests = "SearchPullRequests"
 	MethodGetPullRequest     = "GetPullRequest"
+	MethodListCommits        = "ListCommits"
+	MethodCommitPatches      = "CommitPatches"
 	MethodGetDiff            = "GetDiff"
 	MethodListFilePatches    = "ListFilePatches"
 	MethodListReviewThreads  = "ListReviewThreads"
@@ -71,7 +73,7 @@ type Call struct {
 	PullRequestIdentifier string
 	Path                  string
 	Viewed                bool
-	// CommitObjectIdentifier is set by FileText.
+	// CommitObjectIdentifier is set by FileText and CommitPatches.
 	CommitObjectIdentifier string
 	// ObjectIdentifiers is set by BlobTexts.
 	ObjectIdentifiers []string
@@ -110,6 +112,8 @@ type Client struct {
 	lists          map[github.Repository][]github.PullRequest
 	search         map[string][]github.PullRequest
 	details        map[pullRequestKey]github.PullRequestDetail
+	commits        map[pullRequestKey][]github.Commit
+	commitPatches  map[commitKey][]github.FilePatch
 	diffs          map[pullRequestKey]string
 	filePatches    map[pullRequestKey][]github.FilePatch
 	threads        map[pullRequestKey][]github.ReviewThread
@@ -126,6 +130,7 @@ type Client struct {
 	draftChanges   []DraftChange
 	branches       map[github.Repository][]github.Branch
 	labels         map[github.Repository][]github.Label
+	mentionable    map[github.Repository][]string
 	labelAdditions []LabelAddition
 	created        []github.CreatePullRequestInput
 	fileTexts      map[fileTextKey]fileTextEntry
@@ -146,6 +151,8 @@ func New() *Client {
 		lists:          map[github.Repository][]github.PullRequest{},
 		search:         map[string][]github.PullRequest{},
 		details:        map[pullRequestKey]github.PullRequestDetail{},
+		commits:        map[pullRequestKey][]github.Commit{},
+		commitPatches:  map[commitKey][]github.FilePatch{},
 		diffs:          map[pullRequestKey]string{},
 		filePatches:    map[pullRequestKey][]github.FilePatch{},
 		threads:        map[pullRequestKey][]github.ReviewThread{},
@@ -154,6 +161,7 @@ func New() *Client {
 		merge:          map[github.Repository]MergeSettings{},
 		branches:       map[github.Repository][]github.Branch{},
 		labels:         map[github.Repository][]github.Label{},
+		mentionable:    map[github.Repository][]string{},
 		fileTexts:      map[fileTextKey]fileTextEntry{},
 		blobTexts:      map[blobTextKey]fileTextEntry{},
 	}

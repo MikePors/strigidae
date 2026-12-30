@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -70,8 +71,19 @@ func press(view *View, sequence string) tea.Cmd {
 func loadedView(test *testing.T, client github.Client, open func(string) error) *View {
 	test.Helper()
 	view := newView(client, open)
-	deliver(test, view, view.Init())
+	finishList(test, view, view.Init())
 	return view
+}
+
+// finishList delivers command and then each later page of the shared list it
+// asks for, as the event loop would, and returns what the last page asked for.
+func finishList(test *testing.T, view *View, command tea.Cmd) tea.Cmd {
+	test.Helper()
+	next := deliver(test, view, command)
+	for view.filling {
+		next = deliver(test, view, next)
+	}
+	return next
 }
 
 func fakeWith(pullRequests []github.PullRequest) *fake.Client {
@@ -96,16 +108,17 @@ func TestFirstLoad(test *testing.T) {
 	if view.Loading() || len(view.current().pullRequests) != 3 {
 		test.Errorf("loading=%v prs=%d, want loaded with 3", view.Loading(), len(view.current().pullRequests))
 	}
-	want := []fake.Call{{Method: fake.MethodListPullRequests, Repository: testRepository}}
+	want := []fake.Call{{Method: fake.MethodListPullRequests, Repository: testRepository, Page: github.PageRequest{Limit: github.MaximumPageSize}}}
 	if diff := cmp.Diff(want, client.Calls()); diff != "" {
 		test.Errorf("calls (-want +got):\n%s", diff)
 	}
 }
 
 func TestPaginationTrigger(test *testing.T) {
-	client := fakeWith(makePullRequests(45))
+	// Past the cap the first tab pages lazily, a default-sized page at a time.
+	client := fakeWith(makePullRequests(listCap + 15))
 	view := loadedView(test, client, nil)
-	if len(view.current().pullRequests) != 30 || view.current().next == "" {
+	if len(view.current().pullRequests) != listCap || view.current().next == "" {
 		test.Fatalf("first page: prs=%d next=%q", len(view.current().pullRequests), view.current().next)
 	}
 
@@ -122,12 +135,12 @@ func TestPaginationTrigger(test *testing.T) {
 		test.Error("a load is in flight; no second request")
 	}
 	deliver(test, view, command)
-	if len(view.current().pullRequests) != 45 || view.current().next != "" {
-		test.Errorf("after page 2: prs=%d next=%q", len(view.current().pullRequests), view.current().next)
+	if len(view.current().pullRequests) != listCap+15 || view.current().next != "" {
+		test.Errorf("after the next page: prs=%d next=%q", len(view.current().pullRequests), view.current().next)
 	}
 	calls := client.Calls()
-	if len(calls) != 2 || calls[1].Page.After != "30" {
-		test.Errorf("calls = %+v, want second call After=30", calls)
+	if last := calls[len(calls)-1]; last.Page != (github.PageRequest{After: strconv.Itoa(listCap)}) {
+		test.Errorf("last call = %+v, want a default-sized page after row %d", last, listCap)
 	}
 	if command := press(view, "G"); command != nil {
 		test.Error("no more pages; no request")
@@ -172,41 +185,38 @@ func TestRefreshKeepsSelection(test *testing.T) {
 }
 
 func TestRefreshKeepsSelectionPastFirstPage(test *testing.T) {
-	client := fakeWith(makePullRequests(45))
+	client := fakeWith(makePullRequests(150))
 	view := loadedView(test, client, nil)
-	deliver(test, view, press(view, "G"))
 	press(view, "G")
-	if len(view.current().pullRequests) != 45 || view.current().window.Cursor() != 44 {
+	if len(view.current().pullRequests) != 150 || view.current().window.Cursor() != 149 {
 		test.Fatalf("setup: prs=%d cursor=%d", len(view.current().pullRequests), view.current().window.Cursor())
 	}
 	want := view.current().pullRequests[view.current().window.Cursor()].Number
 
-	deliver(test, view, press(view, "R"))
-	calls := client.Calls()
-	if got := calls[len(calls)-1].Page.Limit; got != 45 {
-		test.Errorf("refresh limit = %d, want 45", got)
-	}
-	if len(view.current().pullRequests) != 45 || view.current().pullRequests[view.current().window.Cursor()].Number != want {
-		test.Errorf("after refresh: prs=%d selected #%d, want 45 rows and #%d", len(view.current().pullRequests), view.current().pullRequests[view.current().window.Cursor()].Number, want)
+	finishList(test, view, press(view, "R"))
+	if len(view.current().pullRequests) != 150 || view.current().pullRequests[view.current().window.Cursor()].Number != want {
+		test.Errorf("after refresh: prs=%d selected #%d, want 150 rows and #%d", len(view.current().pullRequests), view.current().pullRequests[view.current().window.Cursor()].Number, want)
 	}
 }
 
-func TestRefreshCapsAtMaximumPageSize(test *testing.T) {
-	client := fakeWith(makePullRequests(250))
+func TestRefreshReloadsUpToTheCap(test *testing.T) {
+	client := fakeWith(makePullRequests(listCap + 100))
 	view := loadedView(test, client, nil)
-	for len(view.current().pullRequests) < 150 {
-		deliver(test, view, press(view, "G"))
+	deliver(test, view, press(view, "G"))
+	view.current().window.Restore(listCap+20, 0, 0)
+	before := len(client.Calls())
+	finishList(test, view, press(view, "R"))
+	var limits []int
+	for _, call := range client.Calls()[before:] {
+		limits = append(limits, call.Page.Limit)
 	}
-	view.current().window.Restore(120, 0, 0)
-	deliver(test, view, press(view, "R"))
-	calls := client.Calls()
-	if got := calls[len(calls)-1].Page.Limit; got != github.MaximumPageSize {
-		test.Errorf("refresh limit = %d, want %d", got, github.MaximumPageSize)
+	if diff := cmp.Diff([]int{100, 100, 100, 100, 100}, limits); diff != "" {
+		test.Errorf("refresh page sizes (-want +got):\n%s", diff)
 	}
-	// Pinned: only the first 100 rows are reloaded and the cursor keeps its
+	// Pinned: rows past the cap are not reloaded and the cursor keeps its
 	// index (clamped), even though that may now be a different PR.
-	if len(view.current().pullRequests) != 100 || view.current().window.Cursor() != 99 {
-		test.Errorf("after refresh: prs=%d cursor=%d, want 100 and 99", len(view.current().pullRequests), view.current().window.Cursor())
+	if len(view.current().pullRequests) != listCap || view.current().window.Cursor() != listCap-1 {
+		test.Errorf("after refresh: prs=%d cursor=%d, want %d and %d", len(view.current().pullRequests), view.current().window.Cursor(), listCap, listCap-1)
 	}
 }
 
@@ -273,7 +283,7 @@ func TestLoadError(test *testing.T) {
 }
 
 func TestFailedNextPageIsNotRetried(test *testing.T) {
-	client := fakeWith(makePullRequests(45))
+	client := fakeWith(makePullRequests(listCap + 45))
 	view := loadedView(test, client, nil)
 	command := press(view, "G")
 	client.SetError(fake.MethodListPullRequests, errors.New("rate limited"))
@@ -297,7 +307,7 @@ func TestFailedNextPageIsNotRetried(test *testing.T) {
 	// R clears the flag; once it succeeds, paging resumes.
 	client.SetError(fake.MethodListPullRequests, nil)
 	// The selection is still at the end, so the refresh result itself pages on.
-	if more := deliver(test, view, press(view, "R")); more == nil {
+	if more := finishList(test, view, press(view, "R")); more == nil {
 		test.Error("paging should resume after a successful refresh")
 	}
 }
@@ -532,8 +542,10 @@ func TestPagingKeysAtTheEnds(test *testing.T) {
 func TestPagingNearTheEndLoadsMore(test *testing.T) {
 	for _, key := range []string{"ctrl+d", "ctrl+f"} {
 		test.Run(key, func(test *testing.T) {
-			client := fakeWith(makePullRequests(45))
-			view := loadedView(test, client, nil) // 30 loaded, 11 visible
+			client := fakeWith(makePullRequests(listCap + 15))
+			view := loadedView(test, client, nil) // the cap loaded, 11 visible
+			press(view, "g g")
+			view.Update(keys.Message{Sequence: "G", Count: listCap - 20})
 			var command tea.Cmd
 			for i := 0; i < 10 && command == nil; i++ {
 				command = press(view, key)
@@ -546,8 +558,8 @@ func TestPagingNearTheEndLoadsMore(test *testing.T) {
 			}
 			cursor, top := view.current().window.Cursor(), view.current().window.Top()
 			deliver(test, view, command)
-			if len(view.current().pullRequests) != 45 {
-				test.Fatalf("rows after next page = %d, want 45", len(view.current().pullRequests))
+			if len(view.current().pullRequests) != listCap+15 {
+				test.Fatalf("rows after next page = %d, want %d", len(view.current().pullRequests), listCap+15)
 			}
 			calls := client.Calls()
 			if calls[len(calls)-1].Page.After == "" {
@@ -557,8 +569,8 @@ func TestPagingNearTheEndLoadsMore(test *testing.T) {
 				test.Errorf("append moved the window: cursor %d->%d top %d->%d", cursor, view.current().window.Cursor(), top, view.current().window.Top())
 			}
 			press(view, "G")
-			if got := view.current().window.Cursor(); got != 44 {
-				test.Errorf("G after append: cursor = %d, want 44 (window must know the new row count)", got)
+			if got := view.current().window.Cursor(); got != listCap+14 {
+				test.Errorf("G after append: cursor = %d, want %d (window must know the new row count)", got, listCap+14)
 			}
 		})
 	}

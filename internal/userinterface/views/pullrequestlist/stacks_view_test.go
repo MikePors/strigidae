@@ -113,24 +113,24 @@ func TestStackedGolden(test *testing.T) {
 }
 
 func TestNextPageMovesAChildUnderItsParent(test *testing.T) {
-	rows := makePullRequests(45)             // #45 down to #1; page 1 holds #45 to #16
-	rows[1].BaseBranch = rows[40].HeadBranch // #44 builds on #5, which arrives on page 2
+	rows := makePullRequests(listCap + 30)           // #530 down to #1; the cap holds #530 to #31
+	rows[1].BaseBranch = rows[listCap+25].HeadBranch // #529 builds on #5, which arrives on the next page
 	view := loadedView(test, fakeWith(rows), nil)
 	if view.current().depths[1] != 0 {
-		test.Fatal("#44 should be top-level while its parent is not loaded")
+		test.Fatal("#529 should be top-level while its parent is not loaded")
 	}
 	command := press(view, "G")
-	if pullRequest, _ := view.current().selected(); pullRequest.Number != 16 {
-		test.Fatalf("setup: on #%d, want #16", pullRequest.Number)
+	if pullRequest, _ := view.current().selected(); pullRequest.Number != 31 {
+		test.Fatalf("setup: on #%d, want #31", pullRequest.Number)
 	}
 	deliver(test, view, command)
 
 	numbers := drawnNumbers(view)
-	child := slices.Index(numbers, 44)
+	child := slices.Index(numbers, listCap+29)
 	if child < 1 || numbers[child-1] != 5 || view.current().depths[child] != 1 {
-		test.Errorf("#44 is at row %d after %v with depth %d, want directly under #5 at depth 1", child, numbers[:child], view.current().depths[child])
+		test.Errorf("#529 is at row %d after #%d with depth %d, want directly under #5 at depth 1", child, numbers[max(child-1, 0)], view.current().depths[child])
 	}
-	if pullRequest, _ := view.current().selected(); pullRequest.Number != 16 {
-		test.Errorf("after the next page the cursor is on #%d, want it to stay on #16", pullRequest.Number)
+	if pullRequest, _ := view.current().selected(); pullRequest.Number != 31 {
+		test.Errorf("after the next page the cursor is on #%d, want it to stay on #31", pullRequest.Number)
 	}
 }

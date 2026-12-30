@@ -41,7 +41,7 @@ func (view *View) layout() {
 	filesWidth, rightWidth := view.paneWidths()
 	height := max(0, view.panesHeight()-2)
 	view.sizeFilePane(filesWidth, rightWidth, height)
-	if rightWidth > 0 {
+	if rightWidth > 0 && view.commit == nil {
 		view.overview.ensure(view.theme, view.markdownRenderer, view.detail, view.note(), threadsView{view.threads, view.threadLoaded, view.threadPending, view.threadErr}, view.now(), max(1, rightWidth-4), height)
 	}
 	view.window.SetRows(len(view.rows))
@@ -74,10 +74,10 @@ func (view *View) Render(width, height int) string {
 		return ""
 	}
 	view.layout()
-	switch {
-	case view.detail == nil && view.err != nil:
-		return view.renderFailure()
-	case view.detail == nil:
+	if view.commit == nil && view.detail == nil {
+		if view.err != nil {
+			return view.renderFailure()
+		}
 		return view.theme.Title.Render(view.Title()) + "\n" +
 			view.theme.Muted.Render(terminaltext.Clean(fmt.Sprintf("Loading %s#%d…", view.repository, view.number)))
 	}
@@ -127,6 +127,9 @@ func (view *View) renderFailure() string {
 }
 
 func (view *View) renderHeader(width int) []string {
+	if view.commit != nil {
+		return view.commit.header(view, width)
+	}
 	detail := view.detail
 	badge := view.stateBadge()
 	line1 := badge + " " + view.theme.Title.Render(fmt.Sprintf("#%d", detail.Number)) + " " + view.theme.StrongText.Render(terminaltext.Clean(detail.Title))
@@ -212,6 +215,9 @@ func (view *View) rightTitle(width int) string {
 			path = ansi.TruncateLeft(path, over+1, "…") // +1: the ellipsis takes a cell
 		}
 		return path + progress
+	}
+	if view.commit != nil {
+		return "Changes"
 	}
 	return "Overview"
 }
@@ -362,6 +368,15 @@ func (view *View) rightRows(width, height int) []string {
 	}
 	if view.selection() > 0 {
 		return strings.Split(view.filePane.Render(width, height), "\n")
+	}
+	if view.commit != nil {
+		if view.diffPending {
+			return []string{view.theme.Muted.Render("Loading commit…")}
+		}
+		if view.diff.Err != nil {
+			return []string{view.theme.ErrorText.Render("Could not load commit. Press R to retry."), terminaltext.SafeError(view.diff.Err).Error()}
+		}
+		return []string{view.theme.Muted.Render("No changed files.")}
 	}
 	lines := strings.Split(view.overview.viewport.View(), "\n")
 	for i, line := range lines {

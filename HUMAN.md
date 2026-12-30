@@ -4,6 +4,26 @@ Checks only the maintainer can do, such as live verification against real GitHub
 
 ## Live checks
 
+- [ ] **`:commits` in a real terminal against GitHub**. Use a PR that merged its target branch, ideally with two commits touching the same long file.
+  1. Compare the full file list with GitHub’s Files changed tab. Note the current file, line and viewed marks. Run `:commits`, type a filter while it loads and check that `esc` returns you to the same place with the same marks.
+  2. Open the merge commit. Compare its files and hunks with the commit on GitHub. Press `:q` and verify that files brought in only from the target branch stay out of the full PR, including after `R`.
+  3. In a long file, press `G` and refresh with `R`. Check that the cursor stays put. Switch to another commit with the same file via `:commits` and check that the first hunk is visible. Expand hidden lines with `enter` and compare the text and syntax colours with the selected revision.
+  4. Try a fork PR and a PR after a force push. Refresh the full PR before reopening `:commits`. Report any missing commits, unexpected files, cursor jumps or API errors with the PR, commit SHA and a screenshot.
+
+- [ ] **`@mentions` in comments, against real GitHub** (#349). The tests use the in-memory client, not GitHub's `mentionableUsers` list or its notifications.
+  1. Open a pull request in a repository where other people have commented. Press `C` and write `thanks @` plus the first letters of one commenter's login: strig says `Checking mentions…`, the confirmation shows the full login, and after `y` the comment on github.com mentions that person (a link, not plain text).
+  2. Press `C` and mention someone who is in the repository but not on this pull request (a collaborator, by a few letters of the login): strig says `Checking mentions…`, then the confirmation shows the full login. On a large public repository, report how long the check took.
+  3. Mention a handle nobody matches (`@zzzzqq`), and a short prefix several people share: nothing is posted, the status bar names the handle (and the candidates), and `C` opens the editor on your text again. Fix it and post.
+  4. Mention a real GitHub user who is *not* in the repository: it is refused (`matches nobody on this pull request or in owner/name`). Check that is what you want for the people you mention.
+  5. Try a comment with a mention inside `code`, a fenced block and an email address: no check, and it posts as written. Try a reply (`r`) and a new inline comment (`c`) with the same handles.
+  6. Report what worked, anything GitHub refused to list, and a screenshot of the refusal.
+
+- [ ] **Author tabs in the repository list pick from the repository's list, against real GitHub** (#341). The tests use the in-memory client and an injected login, not gh's config or GitHub's search index.
+  1. Signed in with `gh auth login` (no `GH_TOKEN` or `GITHUB_TOKEN` set), run `strig -R owner/repo` on a repository where you have an open pull request. Press `l`: the **Me** tab lists your open pull requests with no `from GitHub search` line under the tab bar. Open a new pull request on github.com, press `R`: it shows on **Me** at once (search can take a while to index it).
+  2. Quit, run `GH_TOKEN=$(gh auth token) strig -R owner/repo` and press `l`: **Me** says `from GitHub search: recently opened pull requests may be missing` under the tab bar and lists your pull requests from search.
+  3. On a repository with more than 500 open pull requests (for example a large public one), add a tab with `user:` set to an active author: All shows its first 100 rows at once and keeps loading; the author tab then shows the warning and its rows come from search; scrolling to the end of All loads more rows.
+  4. Report whether the tabs filled as described, how long the 500-row load took, and a screenshot of the warning.
+
 - [ ] **`:add-label` against real GitHub.** The tests use the in-memory client, not GitHub's label mutation or its label list.
   1. In a repository where you have triage access or more, open a pull request and run `:add-label`: a picker lists the repository's labels (the same names as on github.com, in name order). Type to filter, `enter`: `Add label "…" to owner/name#N?`. `n` writes nothing; `:add-label` again and `y` says `Added label …` and the Overview shows the label in its header. Check github.com shows it too. Run `:add-label <name>` with the name in a different case, and with a name that has spaces: same question. A name that does not exist says `no label named …`.
   2. In the dashboard and in the repository pull request list, move the cursor to a pull request (in the dashboard, one from another repository than the checkout) and run `:add-label`: the picker lists *that* pull request's repository's labels, and the label lands on the pull request under the cursor, not the first row.

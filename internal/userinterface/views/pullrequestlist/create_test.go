@@ -445,16 +445,17 @@ func TestQuestionCleansBranchesAndTitle(test *testing.T) {
 	}
 }
 
-func TestSuccessMarksOtherTabsForReload(test *testing.T) {
+func TestSuccessRefreshesTheTabsThatSearch(test *testing.T) {
 	harness := newCreateHarness(test, "", "Title")
-	press(harness.view, "g t") // the second tab loads once
+	press(harness.view, "g t") // the @me tab, with no login known, searches
 	press(harness.view, "g T")
 	if !harness.view.tabs[1].requested {
 		test.Fatal("setup: the second tab should have been requested")
 	}
+	before := harness.view.tabs[1].sequence
 	harness.view.Update(pullRequestCreatedMessage{owner: harness.view, pullRequest: github.PullRequest{Number: 3}})
-	if harness.view.tabs[1].requested {
-		test.Error("the other tab would show its old rows; it must reload when shown")
+	if harness.view.tabs[1].sequence == before {
+		test.Error("the other tab would show its old rows; its search must reload")
 	}
 }
 
@@ -491,8 +492,9 @@ func TestCreateTimeoutReloadsTheListButOpensNothing(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			harness := newCreateHarness(test, "feat/b", "Add the thing\n")
 			harness.client.SetError(fake.MethodCreatePullRequest, testCase.err)
-			press(harness.view, "g t") // load the second tab, so it can be marked for reload
+			press(harness.view, "g t") // load the second tab, so it is refreshed too
 			press(harness.view, "g T")
+			before := harness.view.tabs[1].sequence
 			harness.command(test, "create-draft")
 			_, command := harness.view.Update(harness.chooseBoth(test))
 			_, next := harness.view.Update(command())
@@ -521,8 +523,8 @@ func TestCreateTimeoutReloadsTheListButOpensNothing(test *testing.T) {
 			if reloaded != testCase.wantReload {
 				test.Errorf("list reloaded = %v, want %v", reloaded, testCase.wantReload)
 			}
-			if marked := !harness.view.tabs[1].requested; marked != testCase.wantReload {
-				test.Errorf("other tab marked for reload = %v, want %v", marked, testCase.wantReload)
+			if searched := harness.view.tabs[1].sequence != before; searched != testCase.wantReload {
+				test.Errorf("other tab reloaded = %v, want %v", searched, testCase.wantReload)
 			}
 		})
 	}

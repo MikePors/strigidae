@@ -14,6 +14,10 @@ type Client interface {
 	// GetPullRequest returns one pull request with all its files, conversation
 	// comments and review summaries.
 	GetPullRequest(ctx context.Context, repository Repository, number int) (PullRequestDetail, error)
+	// ListCommits lists commits belonging to this pull request.
+	ListCommits(ctx context.Context, repository Repository, number int, pageRequest PageRequest) (Page[Commit], error)
+	// CommitPatches returns the files changed by just this commit.
+	CommitPatches(ctx context.Context, repository Repository, sha string) ([]FilePatch, error)
 	// GetDiff returns the raw unified diff of the pull request.
 	GetDiff(ctx context.Context, repository Repository, number int) (string, error)
 	// ListFilePatches returns every file of the pull request with its own
@@ -63,6 +67,10 @@ type Client interface {
 	// Identifier AddLabels needs. A repository that does not exist yields
 	// ErrNotFound.
 	ListLabels(ctx context.Context, repository Repository, pageRequest PageRequest) (Page[Label], error)
+	// ListMentionableUsers lists the logins GitHub lets the viewer mention in
+	// the repository: the people who work in it, not every account on GitHub.
+	// A repository that does not exist yields ErrNotFound.
+	ListMentionableUsers(ctx context.Context, repository Repository, pageRequest PageRequest) (Page[string], error)
 	// AddLabels puts labels on the pull request. Adding a label it already has
 	// changes nothing. GitHub decides by permissions (triage access or more);
 	// a refusal, or a label that no longer exists, comes back as an error.
@@ -131,8 +139,9 @@ type Client interface {
 }
 
 // CacheIdentity is the optional locally known identity used to isolate list
-// snapshots. An empty account disables caching when credentials override the
-// active gh account or the identity cannot be established without a request.
+// snapshots, and to resolve @me without a request. An empty account disables
+// caching (and @me then searches) when credentials override the active gh
+// account or the identity cannot be established without a request.
 type CacheIdentity interface {
 	// Host returns the effective GitHub host.
 	Host() string

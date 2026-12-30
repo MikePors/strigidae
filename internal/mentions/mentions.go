@@ -1,0 +1,102 @@
+// Package mentions turns the short @handles in a comment into GitHub logins.
+// Comments are written in the user's editor, so nothing can complete a name
+// while it is typed; instead the text is checked when the editor closes. A
+// handle that is a login, or the start of exactly one login, is settled;
+// anything else is reported, so the caller can refuse to post it. It is a
+// non-UI package with no network access: the caller supplies the logins.
+package mentions
+
+import (
+	"slices"
+	"strings"
+)
+
+// Problem is a handle that could not be settled.
+type Problem struct {
+	// Handle is as written, without the "@".
+	Handle string
+	// Candidates are the logins the handle could mean; empty when it matches
+	// none (and no stage was left to try), several when it is ambiguous.
+	Candidates []string
+}
+
+// Result is a body with its settled handles written out in full.
+type Result struct {
+	// Body is the text with each settled short handle replaced by its login.
+	// It is only fit to post when Problems is empty.
+	Body string
+	// Problems lists each handle that was not settled, once, in the order
+	// they appear.
+	Problems []Problem
+
+	// inexact is set when some handle was not an exact login in any stage.
+	inexact bool
+}
+
+// NeedsMore reports whether a later stage of logins could still change the
+// outcome: some handle was not matched by an exact login, so it was expanded,
+// ambiguous or unmatched, and a later stage may hold the login as typed.
+func (result Result) NeedsMore() bool {
+	return result.inexact
+}
+
+// Resolve settles each @handle of body against the stages of logins, in
+// order. A handle that is a login in any stage (without regard to case) is
+// kept as written, so a login typed in full is never changed into another.
+// Otherwise the first stage with a match decides: exactly one login that
+// starts with the handle replaces it, and several make it ambiguous and end
+// the search; a later stage is tried only when an earlier one matched
+// nothing. Handles inside
+// code, links and email addresses, and team mentions, are left alone.
+func Resolve(body string, stages ...[]string) Result {
+	var builder strings.Builder
+	var problems []Problem
+	inexact := false
+	last := 0
+	for _, item := range scan(body) {
+		handle := body[item.start:item.end]
+		login, candidates, exact := settle(handle, stages)
+		inexact = inexact || !exact
+		builder.WriteString(body[last:item.start])
+		last = item.end
+		if candidates == nil {
+			builder.WriteString(login)
+			continue
+		}
+		builder.WriteString(handle)
+		if !slices.ContainsFunc(problems, func(problem Problem) bool { return strings.EqualFold(problem.Handle, handle) }) {
+			problems = append(problems, Problem{Handle: handle, Candidates: candidates})
+		}
+	}
+	builder.WriteString(body[last:])
+	return Result{Body: builder.String(), Problems: problems, inexact: inexact}
+}
+
+// settle returns the login for handle, and whether handle already was a
+// login in one of the stages. When it cannot settle, it returns the
+// candidates it found, which is a non-nil empty slice for none.
+func settle(handle string, stages [][]string) (login string, candidates []string, exact bool) {
+	for _, stage := range stages {
+		if slices.ContainsFunc(stage, func(candidate string) bool { return strings.EqualFold(candidate, handle) }) {
+			return handle, nil, true
+		}
+	}
+	lowered := strings.ToLower(handle)
+	for _, stage := range stages {
+		var prefixed []string
+		for _, candidate := range stage {
+			if strings.HasPrefix(strings.ToLower(candidate), lowered) && !slices.ContainsFunc(prefixed, func(other string) bool { return strings.EqualFold(other, candidate) }) {
+				prefixed = append(prefixed, candidate)
+			}
+		}
+		switch len(prefixed) {
+		case 0:
+			continue
+		case 1:
+			return prefixed[0], nil, false
+		default:
+			return "", prefixed, false
+		}
+	}
+	return "", []string{}, false
+}

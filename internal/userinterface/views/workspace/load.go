@@ -89,6 +89,9 @@ func loadThreads(ctx context.Context, client github.Client, repository github.Re
 
 // load starts a fresh load of the pull request and its diff.
 func (view *View) load() tea.Cmd {
+	if view.commit != nil {
+		return view.loadCommit()
+	}
 	view.sequence++
 	view.diffPending = true
 	view.diff.Loading = true

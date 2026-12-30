@@ -23,7 +23,7 @@ func (view *View) Render(width, height int) string {
 
 	var out string
 	switch {
-	case len(current.pullRequests) == 0 && current.loading && !current.stale:
+	case len(current.pullRequests) == 0 && view.tabLoading(current) && !current.stale:
 		out = view.theme.Muted.Render(fmt.Sprintf("Loading pull requests in %s...", view.repositoryName()))
 	case len(current.pullRequests) == 0 && current.err != nil:
 		out = view.errorState(width)
@@ -32,7 +32,11 @@ func (view *View) Render(width, height int) string {
 	default:
 		out = view.table(width, height)
 	}
-	return view.overlayPicker(fit(view.tabBar(width)+"\n"+out, width, height), width, height)
+	top := view.tabBar(width) + "\n"
+	if view.searches(current) {
+		top += view.theme.PullRequestList.SearchWarning.Render(searchWarning) + "\n"
+	}
+	return view.overlayPicker(fit(top+out, width, height), width, height)
 }
 
 // tabBar draws the tab names.
@@ -44,12 +48,20 @@ func (view *View) tabBar(width int) string {
 			names[i] += " (stale)"
 		}
 	}
-	return tabbar.RenderWithNote(view.theme, names, view.active, width, view.current().sortNote())
+	note := view.current().sortNote()
+	if view.current().hideDrafts {
+		const hidden = "drafts hidden"
+		return tabbar.RenderWithNote(view.theme, names, view.active, width, strings.TrimSpace(hidden+" "+note), hidden)
+	}
+	return tabbar.RenderWithNote(view.theme, names, view.active, width, note)
 }
 
 // emptyText says why the shown tab has no rows.
 func (view *View) emptyText() string {
 	current := view.current()
+	if current.hideDrafts && len(current.loaded) > 0 {
+		return "Only drafts loaded. Run :hide-drafts to show them."
+	}
 	if current.author == "" {
 		return fmt.Sprintf("no open pull requests in %s", view.repositoryName())
 	}

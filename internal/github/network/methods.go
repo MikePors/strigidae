@@ -208,6 +208,17 @@ var fileChanges = map[string]github.FileChangeType{
 	"changed":  github.FileChanged,
 }
 
+func (file restFile) patch() github.FilePatch {
+	change, ok := fileChanges[file.Status]
+	if !ok {
+		change = github.FileModified
+	}
+	return github.FilePatch{
+		Path: file.Filename, PreviousPath: file.PreviousFilename, Change: change,
+		Additions: file.Additions, Deletions: file.Deletions, Patch: file.Patch, ObjectIdentifier: file.SHA,
+	}
+}
+
 // ListFilePatches implements github.Client. It uses REST because the GraphQL
 // file list has no patches.
 func (client *Client) ListFilePatches(ctx context.Context, repository github.Repository, number int) ([]github.FilePatch, error) {
@@ -219,14 +230,7 @@ func (client *Client) ListFilePatches(ctx context.Context, repository github.Rep
 			return nil, fmt.Errorf("list files of %s#%d: %w", repository, number, client.mapError(err))
 		}
 		for _, file := range response {
-			change, ok := fileChanges[file.Status]
-			if !ok {
-				change = github.FileModified
-			}
-			patches = append(patches, github.FilePatch{
-				Path: file.Filename, PreviousPath: file.PreviousFilename, Change: change,
-				Additions: file.Additions, Deletions: file.Deletions, Patch: file.Patch, ObjectIdentifier: file.SHA,
-			})
+			patches = append(patches, file.patch())
 		}
 		if len(response) < filePageSize {
 			break

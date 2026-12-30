@@ -14,7 +14,8 @@ import (
 // `y` runs OnYes, anything else (esc included) cancels. A view returns it for
 // actions that must not happen by accident, such as posting a comment.
 //
-// A ConfirmMessage that arrives while another prompt is open replaces it
+// A question arriving while the view captures keys is cancelled. Otherwise
+// a ConfirmMessage arriving while another prompt is open replaces it
 // silently (the visible text always matches the action that would run). Views
 // whose confirmation arrives after a network round trip should expect that.
 type ConfirmMessage struct {

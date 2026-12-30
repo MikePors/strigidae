@@ -34,8 +34,12 @@ func (view *View) searchHelp() []key.Binding {
 func (view *View) searchList() search.List {
 	return search.List{
 		Items: func() []search.Item {
-			items := []search.Item{{Identity: overviewKey}}
-			for _, entry := range view.rows[1:] {
+			var items []search.Item
+			for _, entry := range view.rows {
+				if entry == 0 {
+					items = append(items, search.Item{Identity: overviewKey})
+					continue
+				}
 				if entry == commentsEntry {
 					items = append(items, search.Item{Identity: "comments"})
 					continue

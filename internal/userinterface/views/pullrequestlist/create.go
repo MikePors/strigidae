@@ -68,7 +68,7 @@ type (
 // Commands lists the command names of the pull request list, for the shell to
 // tell a command another view owns from a word that is no command at all.
 func Commands() []string {
-	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandAddLabel, commandMark, commandUnmark, commandSort}
+	return []string{commandCreate, commandCreateDraft, commandCopyURL, commandAddLabel, commandMark, commandUnmark, commandSort, commandHideDrafts}
 }
 
 // CommandNames implements userinterface.CommandLister.
@@ -89,6 +89,12 @@ func (view *View) Command(name, arguments string) (tea.Cmd, bool) {
 		return view.mark(arguments), true
 	case commandUnmark:
 		return view.unmark(), true
+	case commandHideDrafts:
+		current := view.current()
+		current.hideDrafts = !current.hideDrafts
+		current.setLoaded(current.loaded)
+		current.search.Refresh(view.searchListOf(current))
+		return view.maybeLoadMore(), true
 	case commandSort:
 		return view.sort(arguments), true
 	}
@@ -271,19 +277,14 @@ func (view *View) pullRequestCreated(message pullRequestCreatedMessage) tea.Cmd 
 			return shown
 		}
 	}
-	for i := range view.tabs {
-		if i != view.active {
-			view.tabs[i].requested = false // reloaded when shown
-		}
-	}
 	if message.err != nil {
 		// The pull request may exist, but there is none to open: the list shows
 		// what GitHub has.
-		return tea.Batch(shown, view.reload(view.active))
+		return tea.Batch(shown, view.refresh())
 	}
 	return tea.Batch(
 		userinterface.Info(fmt.Sprintf("Created #%d", message.pullRequest.Number)),
-		view.reload(view.active),
+		view.refresh(),
 		view.openPullRequest(message.pullRequest.Number),
 	)
 }

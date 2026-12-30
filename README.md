@@ -26,7 +26,7 @@ go install github.com/MikePors/strigidae/cmd/strig@latest
 
 ## Dashboard
 
-Run `strig` outside a git checkout, or in one with no GitHub remote (and without `-R`), to see the dashboard: one tab per entry in the config (by default a single "Me" tab), each tab showing its sections stacked, with pull requests from any repository. `g t` / `g T` switch tabs, `]` / `[` jump between sections, `enter` opens the pull request, `o` opens it in the browser and `R` refreshes the tab, and `/` searches the rows: type to jump to the first match, `enter` keeps the search (matching rows get a marker), `n` / `N` move to the next / previous match and `esc` clears it. The repository's pull request list and the Files pane of a pull request search the same way. In a pull request, `/` searches whichever pane has focus: the Files pane's paths, or the shown file's diff lines and comment threads (only what is drawn; the cursor row shows `>` instead of the marker); each pane keeps its own query, and showing another file clears the diff's. Inside a checkout with a GitHub remote, or with `-R owner/repo`, strig shows that repository's pull requests instead. That list has tabs too: **All** (every open pull request), then one per entry in the config's `tabs:` (by default **Me**) with the repository's open pull requests by that tab's `user`; the tabs' sections are not used there. `l` / `h` (or `g t` / `g T`) switch to the next / previous tab; each tab loads when first shown, keeps its own cursor and search, and `R` refreshes the tab on screen. Stacked pull requests (one whose base branch is another open pull request's head branch in the same repository) are drawn under their parent in that list, with the title indented two spaces per level. A checkout whose remote is on a host strig doesn't know (another forge, or a GitHub Enterprise host you are not signed in to) still exits with an error; pass `-R owner/repo` there.
+Run `strig` outside a git checkout, or in one with no GitHub remote (and without `-R`), to see the dashboard: one tab per entry in the config (by default a single "Me" tab), each tab showing its sections stacked, with pull requests from any repository. `g t` / `g T` switch tabs, `]` / `[` jump between sections, `enter` opens the pull request, `o` opens it in the browser and `R` refreshes the tab, and `/` searches the rows: type to jump to the first match, `enter` keeps the search (matching rows get a marker), `n` / `N` move to the next / previous match and `esc` clears it. The repository's pull request list and the Files pane of a pull request search the same way. In a pull request, `/` searches whichever pane has focus: the Files pane's paths, or the shown file's diff lines and comment threads (only what is drawn; the cursor row shows `>` instead of the marker); each pane keeps its own query, and showing another file clears the diff's. Inside a checkout with a GitHub remote, or with `-R owner/repo`, strig shows that repository's pull requests instead. That list has tabs too: **All** (every open pull request), then one per entry in the config's `tabs:` (by default **Me**) with the repository's open pull requests by that tab's `user`; the tabs' sections are not used there. strig loads the repository's open pull requests once, 100 at a time up to 500 (the first 100 show at once, the rest load in the background), and each author tab picks its user's pull requests from that list, so a pull request GitHub's search hasn't indexed yet still shows; an author tab shows its loading state until the whole list is in. An author tab uses GitHub search instead when the repository has more than 500 open pull requests, or when it is `@me` and gh's config doesn't record your login (for example when only `GH_TOKEN` is set); it then says `from GitHub search: recently opened pull requests may be missing` under the tab bar. `l` / `h` (or `g t` / `g T`) switch to the next / previous tab; each tab keeps its own cursor and search, and `R` on any tab reloads the list once for every tab that uses it, plus the search of each tab that searches and has been shown. Stacked pull requests (one whose base branch is another open pull request's head branch in the same repository) are drawn under their parent in that list, with the title indented two spaces per level. A checkout whose remote is on a host strig doesn't know (another forge, or a GitHub Enterprise host you are not signed in to) still exits with an error; pass `-R owner/repo` there.
 
 Opening a pull request focuses the right pane with its Overview selected, so
 `ctrl+d` immediately scrolls the description. Press `h` to focus the Files pane
@@ -44,10 +44,15 @@ The `CF` column shows `!` for a pull request whose branch conflicts with its bas
 ## List cache
 
 Dashboard sections and repository PR lists start with their last successful
-initial-page results, marked `stale`, while a fresh request runs. The repository
-list normally fetches 30 rows; after paging, `R` can refresh and cache up to 100
-rows at once. Restarting shows that snapshot until the live 30-row first page
-arrives, with further rows loaded as you scroll. A successful
+results, marked `stale`, while a fresh request runs. The repository list caches
+its whole list of open pull requests (up to 500) once every page is in, and the
+author tabs that pick from it show their part of the snapshot too; a tab that
+uses GitHub search caches its first page. After a restart, All shows the
+snapshot until the first live page arrives, then fills in the rest as the other
+pages load; author tabs keep their part of the snapshot until the whole list is
+in. A snapshot of 500 may mean the list reached the cap, so author tabs search
+until the live list shows it fits. Past 500 the All tab loads further rows as
+you scroll. A successful
 refresh replaces them (including an empty result) and removes the label. A
 network failure keeps the cached rows; an authentication or access failure clears
 them. Opening a PR still loads its details and diff from GitHub.
@@ -65,6 +70,26 @@ when an environment token overrides `gh` authentication. Only list summaries are
 stored, never tokens, headers, PR details, or diffs. Summaries can contain private
 repository information; files are created with owner-only permissions on Unix.
 Missing, corrupt, or unwritable caches do not stop live loading.
+
+## Inspect a single commit
+
+In a pull request, run `:commits`. Type part of a short SHA or commit title to
+filter the list, use the arrow keys to move, and press `enter` to open a commit
+or `esc` to cancel. You can start typing while the list loads. If the request
+fails or returns no commits, press `esc` to close the picker.
+Use `{` and `}` to move between files, or `f` to pick one.
+
+GitHub can return only the latest 250 commits on a large PR. When the list is
+incomplete, the picker shows how many commits loaded out of the total. Filtering
+searches only those commits. If GitHub supplies no text diff for a file, use
+`o` to open the commit in the browser.
+
+The commit view is read-only. Use `:commits` again to switch commits or `:q`
+to return to your place in the full PR. The full view always uses GitHub's PR
+file list and diff against the target branch. Files brought in by a merge can
+appear in that commit without being added to the full PR view.
+GitHub returns at most 3,000 files per commit. Strig warns when the list
+reaches that limit because additional files may be missing.
 
 ## Syntax colours in a diff
 
@@ -101,9 +126,13 @@ are labelled separately. Files and resolved threads hidden in the diff still
 appear in Comments. `R` refreshes; failed sources retain their prior content
 with a visible notice.
 
+## Mentions in comments
+
+Comments are written in your editor, so strig cannot complete a name while you type. Instead it checks every `@handle` when the editor closes (comments, replies, new inline comments and edits of your comments; not review summaries). A handle that is a login is kept as you wrote it, wherever that login is found, so `@bob` is never turned into `@bob-smith` when `bob` is a user. A handle that is the start of exactly one login is replaced by that login, so `@ali` becomes `@alice` (case does not matter). Logins are looked for among the people on the pull request (its author, the reviewers asked, and everyone who commented or reviewed) and the repository's mentionable users (the people GitHub lets you mention in it, at most the first 1000). The repository's users are read from GitHub only when a handle is not already a full login of someone on the pull request; for a short handle the people on the pull request win over the repository's. It never looks across all of GitHub, so a typo cannot reach a stranger. A handle nobody matches, or one that starts several logins, stops the comment: nothing is sent, the status bar names the handle and its candidates (`not sent: @al could be alice, alan`), and your text is kept, so the same key opens the editor on it again. If the repository's users cannot be read, the comment stops too. Handles inside code (`` `code` `` and fenced blocks), links and email addresses, escaped ones (`\@name`) and team mentions (`@organization/team`) are left alone. Someone who is not on the pull request and not among the repository's mentionable users cannot be mentioned yet.
+
 ## Checks, merge state and reviewers
 
-In a pull request, the Overview lists the head commit's checks (failing first) in a "Checks (N)" section, reached with `]` / `[`. `:checks` opens the same list as a picker; `enter` opens the selected check in the browser. The header shows conflicts, "behind base" or "blocked" when one stands in the way of merging, and each reviewer with a mark: `✓` approved, `✗` changes requested, `•` commented, `?` requested and not yet reviewed.
+In a pull request, the Overview lists the head commit's checks (failing first) in a "Checks (N)" section, reached with `]` / `[`. `:checks` opens the same list as a picker; `enter` opens the selected check in the browser. A check is not shown once a later run of the same job (same workflow, event and job name) has replaced it; a run from another event is a separate check. The header's "checks passing / failing / running" is worked out from the checks listed: failing if any failed or was cancelled, else running if any is pending, else passing. GitHub's own state is used only when not every check could be listed (for example, more than 100). The header shows conflicts, "behind base" or "blocked" when one stands in the way of merging, and each reviewer with a mark: `✓` approved, `✗` changes requested, `•` commented, `?` requested and not yet reviewed.
 
 ## Editing the title and body
 
@@ -133,7 +162,7 @@ In a repository's pull request list (any tab; not the dashboard), `:create` and 
 
 ## Sorting lists
 
-`:sort <key> [asc|desc]` reorders the rows of the current tab in the dashboard or a repository's pull request list, in strig: it never runs a new search. The keys are `number`, `title`, `author` (both A to Z, ignoring case), `created`, `updated` (oldest first), `review` (approved, changes requested, review required, then none), `checks` (failing, running, passing, then none), `comments` (fewest first) and `draft` (ready ones first); `desc` reverses the order, and with no direction it is `asc`. `:sort default` goes back to GitHub's order. Each tab keeps its own sort until you change it, through refreshes; on the dashboard every section of the tab, and every mark section, is sorted on its own. Rows that sort equal are ordered by number, so they don't move on refresh, and the cursor stays on the same pull request. In the repository list stacked pull requests stay under their parent: the top-level rows are sorted, and each one's stacked rows are sorted beneath it. The right end of the tab bar shows the sort, such as `↑ created`; the repository list loads pull requests a page at a time, so while more pages exist it adds how many rows the sort covers (`↑ created (100 loaded)`), and rows from later pages sort in as they arrive. It has no key, and after `:sort ` `Tab` offers the keys.
+`:sort <key> [asc|desc]` reorders the rows of the current tab in the dashboard or a repository's pull request list, in strig: it never runs a new search. The keys are `number`, `title`, `author` (both A to Z, ignoring case), `created`, `updated` (oldest first), `review` (approved, changes requested, review required, then none), `checks` (failing, running, passing, then none), `comments` (fewest first) and `draft` (ready ones first); `desc` reverses the order, and with no direction it is `asc`. `:sort default` goes back to GitHub's order. Each tab keeps its own sort until you change it, through refreshes; on the dashboard every section of the tab, and every mark section, is sorted on its own. Rows that sort equal are ordered by number, so they don't move on refresh, and the cursor stays on the same pull request. In the repository list stacked pull requests stay under their parent: the top-level rows are sorted, and each one's stacked rows are sorted beneath it. The right end of the tab bar shows the sort, such as `↑ created`; while more pull requests exist than are loaded (the list is still loading, it has more than 500, or a tab that searches has more pages) it adds how many rows the sort covers (`↑ created (100 loaded)`), and rows from later pages sort in as they arrive. It has no key, and after `:sort ` `Tab` offers the keys.
 
 ## Command line
 

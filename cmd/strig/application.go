@@ -48,6 +48,10 @@ type application struct {
 	// blobs reads files from the checkout strig was started in; nil with -R
 	// (the checkout need not be the repository shown) or without a checkout.
 	blobs *gitrepository.BlobReader
+	// login is the viewer's login on the client's host, as gh's config records
+	// it for the credentials in use; empty when unknown (credentials from the
+	// environment, or a client with no local identity).
+	login string
 }
 
 // newApplication resolves the repository to show and a client for its host.
@@ -73,11 +77,13 @@ func newApplication(repositoryFlag string, configuration config.Config, dependen
 		return application{}, err
 	}
 	var cache *listcache.Store
+	login := ""
 	if identity, ok := client.(github.CacheIdentity); ok {
 		cache = listcache.New(listcache.DefaultDirectory(), identity.Host(), identity.CacheAccount(), nil)
+		login = identity.CacheAccount()
 	}
 	return application{
-		cache: cache, client: client, repository: target.Repository, theme: theme.Default(), dashboard: dashboard, notice: notice, config: configuration,
+		cache: cache, client: client, repository: target.Repository, theme: theme.Default(), dashboard: dashboard, notice: notice, config: configuration, login: login,
 		currentBranch: checkoutBranch(repositoryFlag, dashboard, dependencies),
 		blobs:         checkoutBlobs(target, repositoryFlag, dashboard, dependencies),
 	}, nil

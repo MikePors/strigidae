@@ -81,6 +81,32 @@ func (result CheckResult) Word() string {
 	return strings.ToLower(string(result))
 }
 
+// CheckStateFromChecks combines the results of checks into one state: failing
+// if any check failed or was cancelled (as GitHub counts it), else running if
+// any is still pending, else passing. Skipped and neutral checks do not count
+// against a pull request. No checks means ChecksNone. Cancelled counts here
+// even though Group lists it with the inactive checks; only the state follows
+// GitHub on this.
+func CheckStateFromChecks(checks []Check) CheckState {
+	if len(checks) == 0 {
+		return ChecksNone
+	}
+	state := ChecksPassing
+	for _, check := range checks {
+		if check.Result == CheckCancelled {
+			return ChecksFailing
+		}
+		switch check.Result.Group() {
+		case CheckGroupFailing:
+			return ChecksFailing
+		case CheckGroupPending:
+			state = ChecksRunning
+		case CheckGroupPassing, CheckGroupInactive:
+		}
+	}
+	return state
+}
+
 // CheckResultFromRun maps a check run's GraphQL status (QUEUED, IN_PROGRESS,
 // COMPLETED, WAITING, PENDING, REQUESTED) and conclusion (SUCCESS, FAILURE,
 // …) to a CheckResult. An unknown completed conclusion counts as neutral.

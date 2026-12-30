@@ -30,14 +30,15 @@ func TestApplicationCacheIdentity(test *testing.T) {
 	test.Setenv("HOME", directory)
 	test.Setenv("LocalAppData", directory)
 	for _, testCase := range []struct {
-		name    string
-		client  github.Client
-		enabled bool
+		name      string
+		client    github.Client
+		enabled   bool
+		wantLogin string
 	}{
-		{"known account", cacheIdentityClient{Client: fake.New(), host: "example.test", account: "alice"}, true},
-		{"unknown account", cacheIdentityClient{Client: fake.New(), host: "example.test"}, false},
-		{"unknown host", cacheIdentityClient{Client: fake.New(), account: "alice"}, false},
-		{"no identity support", fake.New(), false},
+		{"known account", cacheIdentityClient{Client: fake.New(), host: "example.test", account: "alice"}, true, "alice"},
+		{"unknown account", cacheIdentityClient{Client: fake.New(), host: "example.test"}, false, ""},
+		{"unknown host", cacheIdentityClient{Client: fake.New(), account: "alice"}, false, "alice"},
+		{"no identity support", fake.New(), false, ""},
 	} {
 		test.Run(testCase.name, func(test *testing.T) {
 			harness := newHarness(nil, false, nil)
@@ -48,6 +49,9 @@ func TestApplicationCacheIdentity(test *testing.T) {
 			}
 			if enabled := application.cache != nil; enabled != testCase.enabled {
 				test.Errorf("cache enabled=%v, want %v", enabled, testCase.enabled)
+			}
+			if application.login != testCase.wantLogin {
+				test.Errorf("login=%q, want %q", application.login, testCase.wantLogin)
 			}
 		})
 	}

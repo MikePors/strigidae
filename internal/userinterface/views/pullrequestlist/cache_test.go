@@ -141,19 +141,19 @@ func TestCachedEmptyStartup(test *testing.T) {
 }
 
 func TestDeniedNextPageRemovesSnapshot(test *testing.T) {
-	client := fakeWith(makePullRequests(40))
+	client := fakeWith(makePullRequests(150))
 	view := newView(client, nil)
 	view.cache = listcache.New(test.TempDir(), "example.test", "alice", func() time.Time { return testNow })
+	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
+	if err := view.cache.Save(key, makePullRequests(2), testNow); err != nil {
+		test.Fatal(err)
+	}
 	cached, fresh := startupCommands(test, view.Init())
 	deliver(test, view, cached)
-	deliver(test, view, fresh)
-	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
-	if _, hit := view.cache.Load(key); !hit {
-		test.Fatal("first page was not cached")
-	}
+	nextPage := deliver(test, view, fresh)
 	client.SetError(fake.MethodListPullRequests, github.ErrForbidden)
-	deliver(test, view, view.fetch(0, github.PageRequest{After: view.current().next}, true))
-	if len(view.current().pullRequests) != 0 {
+	deliver(test, view, nextPage)
+	if len(view.current().pullRequests) != 0 || len(view.tabs[1].pullRequests) != 0 {
 		test.Fatal("denied page retained rows")
 	}
 	if _, hit := view.cache.Load(key); hit {
@@ -161,20 +161,27 @@ func TestDeniedNextPageRemovesSnapshot(test *testing.T) {
 	}
 }
 
-func TestNextPagePreservesFirstPageSnapshot(test *testing.T) {
-	view := newView(fakeWith(makePullRequests(60)), nil)
+func TestSnapshotHoldsTheWholeSharedList(test *testing.T) {
+	view := newView(fakeWith(makePullRequests(listCap+60)), nil)
 	view.cache = listcache.New(test.TempDir(), "example.test", "alice", func() time.Time { return testNow })
+	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
 	cached, fresh := startupCommands(test, view.Init())
 	deliver(test, view, cached)
-	deliver(test, view, fresh)
-	key := listcache.Key{Kind: "repository", Repository: testRepository, Limit: github.DefaultPageSize}
-	first, hit := view.cache.Load(key)
-	if !hit || len(first) != github.DefaultPageSize {
-		test.Fatal("first page was not cached")
+	command := deliver(test, view, fresh)
+	if _, hit := view.cache.Load(key); hit {
+		test.Fatal("the first page was saved before the rest of the list")
 	}
-	deliver(test, view, view.fetch(0, github.PageRequest{After: view.current().next}, true))
-	if len(view.current().pullRequests) != 60 {
-		test.Fatal("second page did not append")
+	for view.filling {
+		command = deliver(test, view, command)
+	}
+	first, hit := view.cache.Load(key)
+	if !hit || len(first) != listCap {
+		test.Fatalf("snapshot holds %d rows, want the %d of the shared list", len(first), listCap)
+	}
+	// Past the cap, the first tab pages lazily; those pages are not saved.
+	deliver(test, view, press(view, "G"))
+	if len(view.current().pullRequests) != listCap+github.DefaultPageSize {
+		test.Fatalf("rows = %d after a lazy page", len(view.current().pullRequests))
 	}
 	after, hit := view.cache.Load(key)
 	if !hit {
@@ -186,7 +193,7 @@ func TestNextPagePreservesFirstPageSnapshot(test *testing.T) {
 }
 
 func TestDeniedRefreshCannotPageOldCursor(test *testing.T) {
-	client := fakeWith(makePullRequests(60))
+	client := fakeWith(makePullRequests(listCap + 60))
 	view := loadedView(test, client, nil)
 	if view.current().next == "" {
 		test.Fatal("expected another page")

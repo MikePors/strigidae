@@ -88,8 +88,10 @@ func (view *View) openReactionPicker(target commentTarget, author string) {
 	for i, content := range github.ReactionContents {
 		items[i] = reactionLabel(content, target.summary(content))
 	}
-	view.pickerReaction = &target
-	view.picker = picker.New(view.theme, "React to "+comment.Author(author)+"'s comment", items)
+	view.pickerState = pickerState{
+		picker:         picker.New(view.theme, "React to "+comment.Author(author)+"'s comment", items),
+		pickerReaction: &target,
+	}
 }
 
 // reactionLabel is the plain text of a picker row: emoji, shortcode, the count
