@@ -1,6 +1,7 @@
 package userinterface
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -132,5 +133,87 @@ func TestSharedCommandHelpShowsEveryView(test *testing.T) {
 		if !strings.Contains(screen(model), want) {
 			test.Errorf("help lacks %q", want)
 		}
+	}
+}
+
+// commandListFixture is a model with commands in two views, a command shared
+// by both and a configured plugin.
+func commandListFixture(width, height int) *Model {
+	model := sizedModel(width, height)
+	model.commandHelp = []CommandHelp{
+		{Name: "merge", Arguments: "[method]", Description: "merge the pull request", View: "Pull request workspace"},
+		{Name: "copy-url", Description: "copy the selected row", View: "Dashboard"},
+		{Name: "copy-url", Description: "copy the open pull request", View: "Pull request workspace"},
+	}
+	model.pluginCommands = []PluginCommand{{Name: "ask", Description: "ask a question about the lines", Target: config.TargetLines}}
+	return model
+}
+
+func TestHelpCommandsListsEveryCommandOncePerView(test *testing.T) {
+	model := commandListFixture(120, 80)
+	enterLine(model, "help commands")
+	if !model.showHelp || model.helpContent != helpCommands {
+		test.Fatal("help commands did not open the command list")
+	}
+	text := screen(model)
+	if !strings.HasPrefix(strings.Join(strings.Fields(strings.Split(text, "\n")[0]), " "), "Help: commands ?") {
+		test.Errorf("title line = %q", strings.Split(text, "\n")[0])
+	}
+	body := ansi.Strip(strings.Join(model.helpLines(), "\n"))
+	flat := strings.Join(strings.Fields(body), " ") // a description may wrap
+	for _, command := range model.allCommandHelp() {
+		if !strings.Contains(flat, commandUsage(command)+" "+command.Description) {
+			test.Errorf("command %q (%s) is not listed with its description", commandUsage(command), command.View)
+		}
+	}
+	if got := strings.Count(body, ":copy-url"); got != 2 {
+		test.Errorf(":copy-url listed %d times, want once per view (2)", got)
+	}
+	for _, heading := range []string{"Every view", "Dashboard", "Pull request workspace"} {
+		if got := strings.Count(body, heading+"\n"); got != 1 {
+			test.Errorf("heading %q appears %d times, want 1", heading, got)
+		}
+	}
+	if !strings.Contains(body, ":ask [arguments]") {
+		test.Errorf("the configured plugin is not listed:\n%s", body)
+	}
+}
+
+func TestHelpListsTheCommandsTopic(test *testing.T) {
+	model := commandListFixture(120, 40)
+	enterLine(model, "help")
+	if !strings.Contains(screen(model), "commands") {
+		test.Errorf(":help does not list the commands topic:\n%s", screen(model))
+	}
+}
+
+// Plugin text is configured by the user and reaches the page through the
+// command list, so it must not carry an escape to the terminal.
+func TestHelpCommandsCleansUntrustedText(test *testing.T) {
+	model := commandListFixture(120, 80)
+	model.pluginCommands = []PluginCommand{{Name: "ask", Description: "explain \x1b[31mthis"}}
+	model.commandHelp = append(model.commandHelp, CommandHelp{Name: "x\x1b[31my", Arguments: "[a\x1b[32mb]", Description: "d", View: "View\x1b[33mName"})
+	enterLine(model, "help commands")
+	// Clean turns the escape byte into a space, leaving the rest as plain text.
+	text := strings.Join(strings.Fields(screen(model)), " ")
+	for _, want := range []string{"explain [31mthis", ":x [31my [a [32mb]", "View [33mName"} {
+		if !strings.Contains(text, want) {
+			test.Errorf("page lacks the cleaned text %q:\n%s", want, screen(model))
+		}
+	}
+	for _, line := range model.helpLines() {
+		for _, injected := range []string{"\x1b[31m", "\x1b[32m", "\x1b[33m"} {
+			if strings.Contains(line, injected) {
+				test.Errorf("untrusted styling reached the page: %q", line)
+			}
+		}
+	}
+}
+
+func TestHelpCommandsGoldens(test *testing.T) {
+	for _, size := range []struct{ width, height int }{{100, 24}, {40, 30}} {
+		model := commandListFixture(size.width, size.height)
+		enterLine(model, "help commands")
+		golden.Assert(test, fmt.Sprintf("help_commands_%d", size.width), screen(model), false)
 	}
 }

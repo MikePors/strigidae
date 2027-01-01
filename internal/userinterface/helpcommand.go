@@ -23,6 +23,8 @@ const (
 	helpTopics
 	// helpConfig is the list of options.
 	helpConfig
+	// helpCommands is the list of every command, grouped by view.
+	helpCommands
 	helpCommandPage
 )
 
@@ -39,6 +41,7 @@ func helpTopicTable() []helpTopic {
 	return []helpTopic{
 		{name: "keys", description: "the key bindings of the current view (same as ?)", content: helpKeys},
 		{name: "config", description: "every option, with its value, default and meaning", content: helpConfig},
+		{name: "commands", description: "every command with its usage, grouped by view", content: helpCommands},
 	}
 }
 
@@ -97,6 +100,8 @@ func (model *Model) helpTitle() string {
 		return "Help topics"
 	case helpConfig:
 		return "Help: config"
+	case helpCommands:
+		return "Help: commands"
 	case helpKeys:
 	}
 	return "Help"
