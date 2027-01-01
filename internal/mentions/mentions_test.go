@@ -13,6 +13,7 @@ func TestResolve(test *testing.T) {
 		name         string
 		body         string
 		stages       [][]string
+		aliases      map[string]string
 		want         string
 		wantProblems []Problem
 	}{
@@ -70,11 +71,32 @@ func TestResolve(test *testing.T) {
 		{name: "a team mention is left alone", body: "@acme/reviewers please", stages: [][]string{participants}, want: "@acme/reviewers please"},
 		{name: "a lone at sign is left alone", body: "meet @ noon, a @-sign", stages: [][]string{participants}, want: "meet @ noon, a @-sign"},
 		{name: "a handle followed by a non-ASCII letter is not a login", body: "@bobé", stages: [][]string{participants}, want: "@bobé"},
+		{name: "an alias replaces its handle", body: "ping @robert", aliases: map[string]string{"robert": "Bob-Example"}, stages: [][]string{participants}, want: "ping @Bob-Example"},
+		{name: "an alias is found without regard to case", body: "ping @ROBERT", aliases: map[string]string{"robert": "bob-example"}, stages: [][]string{participants}, want: "ping @bob-example"},
+		{name: "an alias beats an exact login", body: "@alice-example", aliases: map[string]string{"alice-example": "carol-example"}, stages: [][]string{participants}, want: "@carol-example"},
+		{name: "an alias beats a unique prefix", body: "@bob", aliases: map[string]string{"bob": "alan-example"}, stages: [][]string{participants}, want: "@alan-example"},
+		{name: "an alias settles what would be unmatched or ambiguous", body: "@al @zed", aliases: map[string]string{"al": "alice-example", "zed": "zed-example"}, stages: [][]string{participants}, want: "@alice-example @zed-example"},
+		{name: "an alias is the whole handle, not a prefix", body: "@robertson", aliases: map[string]string{"robert": "bob-example"}, stages: [][]string{participants}, want: "@robertson", wantProblems: []Problem{{Handle: "robertson", Candidates: []string{}}}},
+		{name: "without a matching alias the old rules apply", body: "@bob @ali", aliases: map[string]string{"robert": "carol-example"}, stages: [][]string{participants}, want: "@Bob-Example @alice-example"},
+		{name: "an alias in code is left alone", body: "`@robert` @robert", aliases: map[string]string{"robert": "bob-example"}, stages: [][]string{participants}, want: "`@robert` @bob-example"},
+		{name: "an alias for an app takes the suffix typed after the handle", body: "@renovate[bot] hi", aliases: map[string]string{"renovate": "renovate[bot]"}, stages: [][]string{participants}, want: "@renovate[bot] hi"},
+		{name: "an alias for an app adds the suffix", body: "@renovate hi", aliases: map[string]string{"renovate": "renovate[bot]"}, stages: [][]string{participants}, want: "@renovate[bot] hi"},
+		{name: "the suffix is read without regard to case", body: "@renovate[BOT]", aliases: map[string]string{"renovate": "renovate[bot]"}, stages: [][]string{participants}, want: "@renovate[bot]"},
+		{name: "a suffix after an alias for a person stays", body: "@bobby[bot]", aliases: map[string]string{"bobby": "bob-example"}, stages: [][]string{participants}, want: "@bob-example[bot]"},
+		{name: "the login of an alias is kept even when nobody has it", body: "@stranger", aliases: map[string]string{"bobby": "stranger"}, stages: [][]string{participants}, want: "@stranger"},
+		{name: "the login of an alias is kept instead of expanded", body: "@al", aliases: map[string]string{"bobby": "al"}, stages: [][]string{participants}, want: "@al"},
+		{name: "the login of an alias is kept in any case", body: "@STRANGER", aliases: map[string]string{"bobby": "Stranger"}, stages: [][]string{participants}, want: "@STRANGER"},
+		{name: "the login of an alias is kept with a suffix typed after it", body: "@al[bot]", aliases: map[string]string{"bobby": "al"}, stages: [][]string{participants}, want: "@al[bot]"},
+		{name: "the login of an alias is kept with a suffix in any case", body: "@stranger[BOT]", aliases: map[string]string{"bobby": "Stranger"}, stages: [][]string{participants}, want: "@stranger[BOT]"},
+		{name: "the login of an app alias is kept however it is written", body: "@Dependabot[BOT]", aliases: map[string]string{"dep": "dependabot[bot]"}, stages: [][]string{participants}, want: "@Dependabot[BOT]"},
+		{name: "an alias applies to the login a short handle expands to", body: "@ali", aliases: map[string]string{"alice-example": "zelda"}, stages: [][]string{participants}, want: "@zelda"},
+		{name: "an alias applies to an expanded login, taking the suffix typed after the handle", body: "@reno[bot]", aliases: map[string]string{"renovate": "renovate[bot]"}, stages: [][]string{{"renovate"}}, want: "@renovate[bot]"},
+		{name: "a mention right after a suffix taken by an alias", body: "@renovate[bot]@bobby", aliases: map[string]string{"renovate": "renovate[bot]", "bobby": "bob-example"}, stages: [][]string{participants}, want: "@renovate[bot]@bob-example"},
 		{name: "no stages settles nothing", body: "@bob", want: "@bob", wantProblems: []Problem{{Handle: "bob", Candidates: []string{}}}},
 	}
 	for _, testCase := range testCases {
 		test.Run(testCase.name, func(test *testing.T) {
-			result := Resolve(testCase.body, testCase.stages...)
+			result := Resolve(testCase.body, testCase.aliases, testCase.stages...)
 			if result.Body != testCase.want {
 				test.Errorf("body = %q, want %q", result.Body, testCase.want)
 			}
@@ -88,9 +110,10 @@ func TestResolve(test *testing.T) {
 func TestNeedsMore(test *testing.T) {
 	participants := []string{"alice-example", "alan-example"}
 	testCases := []struct {
-		name string
-		body string
-		want bool
+		name    string
+		body    string
+		aliases map[string]string
+		want    bool
 	}{
 		{name: "exact login", body: "@alice-example", want: false},
 		{name: "no mentions", body: "plain", want: false},
@@ -98,11 +121,55 @@ func TestNeedsMore(test *testing.T) {
 		{name: "ambiguous only", body: "@al", want: true},
 		{name: "unmatched", body: "@zed", want: true},
 		{name: "ambiguous and unmatched", body: "@al @zed", want: true},
+		{name: "an alias needs no more", body: "@zed", aliases: map[string]string{"zed": "zed-example"}, want: false},
+		{name: "an alias and an unmatched handle", body: "@zed @yan", aliases: map[string]string{"zed": "zed-example"}, want: true},
 	}
 	for _, testCase := range testCases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := Resolve(testCase.body, participants).NeedsMore(); got != testCase.want {
+			if got := Resolve(testCase.body, testCase.aliases, participants).NeedsMore(); got != testCase.want {
 				test.Errorf("NeedsMore() = %v, want %v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// A body that was settled but not sent is kept as the draft and settled
+// again, so settling settled text must change nothing.
+func TestResolveIsStableOnItsOwnResult(test *testing.T) {
+	participants := []string{"alice-example", "bob-example"}
+	testCases := []struct {
+		name    string
+		body    string
+		aliases map[string]string
+		stage   []string
+	}{
+		{name: "a login nobody has", body: "cc @bobby", aliases: map[string]string{"bobby": "stranger"}},
+		{name: "a login that starts another", body: "cc @bobby", aliases: map[string]string{"bobby": "al"}},
+		{name: "an app, typed short", body: "cc @renovate", aliases: map[string]string{"renovate": "renovate[bot]"}},
+		{name: "an app, typed in full", body: "cc @renovate[bot]", aliases: map[string]string{"renovate": "renovate[bot]"}},
+		{name: "an app that is not a key", body: "cc @bobby", aliases: map[string]string{"bobby": "renovate[bot]"}},
+		{name: "an alias for itself", body: "cc @bob", aliases: map[string]string{"bob": "bob"}},
+		{name: "a person and an app", body: "@bobby and @dep and @alice", aliases: map[string]string{"bobby": "zed", "dep": "dependabot[bot]"}},
+		{name: "a short handle that expands to an alias", body: "cc @ali", aliases: map[string]string{"alice-example": "zelda"}},
+		{name: "a short handle that expands to an app alias", body: "cc @reno", aliases: map[string]string{"renovate": "renovate[bot]"}, stage: []string{"renovate"}},
+		{name: "a suffix after an alias for someone nobody has", body: "cc @bobby[bot]", aliases: map[string]string{"bobby": "stranger"}},
+		{name: "a suffix after an alias for a login that starts another", body: "cc @bobby[bot]", aliases: map[string]string{"bobby": "al"}},
+		{name: "a suffix typed after the login of an alias", body: "cc @al[bot]", aliases: map[string]string{"bobby": "al"}},
+		{name: "a login of mixed case", body: "cc @bobby @Stranger", aliases: map[string]string{"bobby": "Stranger"}},
+	}
+	for _, testCase := range testCases {
+		test.Run(testCase.name, func(test *testing.T) {
+			stage := participants
+			if testCase.stage != nil {
+				stage = testCase.stage
+			}
+			first := Resolve(testCase.body, testCase.aliases, stage)
+			if len(first.Problems) > 0 {
+				test.Fatalf("first pass problems: %v", first.Problems)
+			}
+			second := Resolve(first.Body, testCase.aliases, stage)
+			if second.Body != first.Body || len(second.Problems) > 0 {
+				test.Errorf("second pass = %q (problems %v), want %q again", second.Body, second.Problems, first.Body)
 			}
 		})
 	}

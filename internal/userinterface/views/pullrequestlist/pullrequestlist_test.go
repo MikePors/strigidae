@@ -340,6 +340,24 @@ func TestOpenInBrowser(test *testing.T) {
 	}
 }
 
+func TestEnterGivesTheWorkspaceTheMentionAliases(test *testing.T) {
+	aliases := map[string]string{"bobby": "bob-smith"}
+	view := New(fakeWith(makePullRequests(2)), testRepository, config.Default().Tabs, theme.Default(), Options{Now: func() time.Time { return testNow }, MentionAliases: aliases})
+	view.Update(tea.WindowSizeMsg{Width: 80, Height: 13})
+	finishList(test, view, view.Init())
+	push, ok := press(view, "enter")().(userinterface.PushMessage)
+	if !ok {
+		test.Fatal("enter should push a view")
+	}
+	opened, ok := push.View.(*workspace.View)
+	if !ok {
+		test.Fatalf("pushed %T, want *workspace.View", push.View)
+	}
+	if diff := cmp.Diff(aliases, opened.MentionAliases()); diff != "" {
+		test.Errorf("workspace aliases (-want +got):\n%s", diff)
+	}
+}
+
 func TestEnterPushesWorkspace(test *testing.T) {
 	view := loadedView(test, fakeWith(makePullRequests(3)), nil)
 	press(view, "j") // second row is PR #2

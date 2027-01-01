@@ -18,6 +18,13 @@ Checks only the maintainer can do, such as live verification against real GitHub
   5. Try a comment with a mention inside `code`, a fenced block and an email address: no check, and it posts as written. Try a reply (`r`) and a new inline comment (`c`) with the same handles.
   6. Report what worked, anything GitHub refused to list, and a screenshot of the refusal.
 
+- [ ] **`mention-aliases` in comments, against real GitHub.** The tests use the in-memory client; the login of an alias is never checked, so only GitHub says what happens to a mention of a person outside the repository.
+  1. In the config add `mention-aliases:` with `me2: <your own login>` and `outsider: <the login of a real GitHub user who is not in the repository>`. Open a pull request, press `C` and write `hi @me2 and @outsider`: no `Checking mentions…` for them, and the confirmation shows both full logins. After `y`, check on github.com that both are links, and say whether the outsider is notified or the repository shows any warning.
+  2. Press `C`, write `@outsider`, answer `n`, press `C` again and save unchanged: the same question again with the same login, not a refusal. Try the same with an app (`renovate: renovate[bot]`, then `@renovate`): the comment says `@renovate[bot]` both times.
+  3. Set `alice: <someone else>` where `alice` is a real participant, and write `@alice`: the other person is mentioned. Remove the alias: `@alice` is kept as before.
+  4. On a diff line press `c`, write `@outsider` and publish it by submitting the review (`:review comment -m "test"`, then `y`). Put the cursor on that comment and press `e`: the editor opens on the text as stored, with the full login. Change a word and save: unchanged text only says `comment unchanged`. Answer `y` to the question: the edit goes through, with the same login and no refusal.
+  5. Report what GitHub did in each case, with a screenshot of the comment as posted.
+
 - [ ] **Author tabs in the repository list pick from the repository's list, against real GitHub** (#341). The tests use the in-memory client and an injected login, not gh's config or GitHub's search index.
   1. Signed in with `gh auth login` (no `GH_TOKEN` or `GITHUB_TOKEN` set), run `strig -R owner/repo` on a repository where you have an open pull request. Press `l`: the **Me** tab lists your open pull requests with no `from GitHub search` line under the tab bar. Open a new pull request on github.com, press `R`: it shows on **Me** at once (search can take a while to index it).
   2. Quit, run `GH_TOKEN=$(gh auth token) strig -R owner/repo` and press `l`: **Me** says `from GitHub search: recently opened pull requests may be missing` under the tab bar and lists your pull requests from search.

@@ -100,6 +100,47 @@ keys:
   does not yet refuse two actions on one key: the one tested first wins, so
   keep them apart.
 
+### `mention-aliases`
+
+Optional. Short names for people you @mention in comments. Each line maps a
+handle to the GitHub login it stands for:
+
+```yaml
+mention-aliases:
+  bobby: bob-smith
+  ops: our-ops-bot
+  renovate: renovate[bot]
+```
+
+- Writing `@bobby` in a comment sends `@bob-smith`. Handles match without
+  regard to case; the login is used as written in the file.
+- An alias is the whole handle, not a prefix, and it is applied before
+  anything else: it wins over a person who really is called `bobby` and over
+  the expansion of a short handle (`@ali` to `@alice`). A handle with no alias
+  works as before (see "Mentions in comments" in the README).
+- The login is not looked up on GitHub or in the repository, so you can alias
+  someone who is not on the pull request, and a mistyped login reaches the
+  comment as written.
+- An alias also applies to the login a short handle expands to: with
+  `alice: zelda` and `alice` on the pull request, `@ali` becomes `@zelda`.
+- A login you name is taken as already settled wherever it appears in a
+  comment, with or without a `[bot]` typed after it, so text that strig
+  settled and you did not send (it is kept, and settled again when you reopen
+  it) comes out the same. The same holds for a comment you edit: a login that
+  is the target of an alias is kept even when it would otherwise be expanded
+  (`bobby: al` keeps `@al` from becoming `@alice`). A handle that is an alias
+  is replaced even in text you wrote earlier, so an alias for a real login
+  (`alice: zelda`) changes `@alice` in a comment you edit. One exception: two
+  mentions with nothing between them, such as `@renovate@ali` when `renovate`
+  names an app, read differently once the first is written out in full.
+- A login may not itself be the handle of another alias (`bob: carol` together
+  with `carol: dave` is an error), so an alias never leads on to another.
+- A handle is letters, digits, hyphens and underscores, with no hyphen at
+  either end and no `@`. A login is letters, digits, hyphens and underscores
+  (the last for the managed users of an enterprise), starting and ending with
+  a letter or digit, or an app's name ending in `[bot]`. Two aliases that differ only in case are an error. An empty
+  `mention-aliases:` is an error too; leave the key out instead.
+
 ### `plugins`
 
 Optional. Commands that run a program of your own, each with a `command` name

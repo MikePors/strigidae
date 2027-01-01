@@ -70,6 +70,8 @@ type Options struct {
 	Open func(url string) error
 	// Timeouts are the deadlines of the GitHub calls; zero fields select the defaults.
 	Timeouts userinterface.Timeouts
+	// MentionAliases are handed to the workspaces this view opens.
+	MentionAliases map[string]string
 	// Clipboard is the system clipboard tool the workspaces copy with besides
 	// OSC 52; nil means OSC 52 only.
 	Clipboard clipboard.Copier
@@ -124,15 +126,16 @@ type tab struct {
 
 // View lists one repository's open pull requests.
 type View struct {
-	cache      *listcache.Store
-	client     github.Client
-	repository github.Repository
-	theme      theme.Theme
-	globalKeys keys.Global
-	now        func() time.Time
-	open       func(url string) error
-	timeouts   userinterface.Timeouts
-	clipboard  clipboard.Copier
+	cache          *listcache.Store
+	client         github.Client
+	repository     github.Repository
+	theme          theme.Theme
+	globalKeys     keys.Global
+	now            func() time.Time
+	open           func(url string) error
+	timeouts       userinterface.Timeouts
+	mentionAliases map[string]string
+	clipboard      clipboard.Copier
 	// hunkMarks keeps the hunks marked reviewed in every workspace opened
 	// from here, so they survive closing and reopening a pull request.
 	hunkMarks *workspace.HunkMarks
@@ -250,21 +253,22 @@ func New(client github.Client, repository github.Repository, configured []config
 		tabs = append(tabs, tab{name: current.Name, author: author, login: login, query: authorQuery(repository, author)})
 	}
 	return &View{
-		cache:         options.Cache,
-		client:        client,
-		repository:    repository,
-		theme:         activeTheme,
-		globalKeys:    keys.DefaultGlobal(),
-		bindings:      defaultBindings(),
-		now:           options.Now,
-		open:          options.Open,
-		timeouts:      options.Timeouts,
-		clipboard:     options.Clipboard,
-		currentBranch: options.CurrentBranch,
-		edit:          options.Edit,
-		hunkMarks:     workspace.NewHunkMarks(),
-		wholeFiles:    workspace.NewWholeFiles(options.Blobs),
-		tabs:          tabs,
+		cache:          options.Cache,
+		client:         client,
+		repository:     repository,
+		theme:          activeTheme,
+		globalKeys:     keys.DefaultGlobal(),
+		bindings:       defaultBindings(),
+		now:            options.Now,
+		open:           options.Open,
+		timeouts:       options.Timeouts,
+		mentionAliases: options.MentionAliases,
+		clipboard:      options.Clipboard,
+		currentBranch:  options.CurrentBranch,
+		edit:           options.Edit,
+		hunkMarks:      workspace.NewHunkMarks(),
+		wholeFiles:     workspace.NewWholeFiles(options.Blobs),
+		tabs:           tabs,
 	}
 }
 
@@ -664,6 +668,7 @@ func (view *View) openPullRequest(number int) tea.Cmd {
 		workspace.WithHunkMarks(view.hunkMarks),
 		workspace.WithWrap(view.options.Wrap()),
 		workspace.WithTimeouts(view.timeouts),
+		workspace.WithMentionAliases(view.mentionAliases),
 		workspace.WithClipboard(view.clipboard),
 		workspace.WithWholeFiles(view.wholeFiles),
 	))

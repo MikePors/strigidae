@@ -58,6 +58,11 @@ tabs:
 #   top: [g g, home]
 #   command-line: ';'          # quote keys YAML treats specially
 
+# Short names for @mentions in comments: @bobby is sent as @bob-smith. An alias
+# is the whole handle and wins over the usual matching of logins.
+# mention-aliases:
+#   bobby: bob-smith
+
 # Command plugins: each becomes a command that runs your own program. Plugins
 # are read only from this file. See docs/plugins.md.
 # plugins:

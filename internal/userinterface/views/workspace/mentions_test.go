@@ -270,3 +270,96 @@ func TestRefusedMentionGolden(test *testing.T) {
 	model.Update(userinterface.ErrorMessage{Err: refusal})
 	golden.Assert(test, "mention_refused", model.View().Content, false)
 }
+
+func TestMentionAliasBeatsTheNormalRulesAndNeedsNoRepositoryRead(test *testing.T) {
+	composer := newComposer(test)
+	composer.view.mentionAliases = map[string]string{"bobby": "bob", "alice": "zelda-example"}
+	composer.body = "cc @Bobby and @alice and @carol"
+	composer.press("l", "C")
+	confirmation, ok := composer.lastConfirm()
+	if !ok || confirmation.Text != `Post comment? "cc @bob and @zelda-example and @carol"` {
+		test.Fatalf("confirmation = %q (%v)", confirmation.Text, ok)
+	}
+	if count := repositoryUsersRead(composer.client); count != 0 {
+		test.Errorf("the repository's users were read %d times when aliases and participants settled every handle", count)
+	}
+}
+
+func TestMentionWithoutAnAliasStillUsesTheExistingRules(test *testing.T) {
+	composer := newComposer(test)
+	composer.view.mentionAliases = map[string]string{"robert": "bob"}
+	composer.body = "cc @ali"
+	composer.press("l", "C")
+	confirmation, ok := composer.lastConfirm()
+	if !ok || confirmation.Text != `Post comment? "cc @alice"` {
+		test.Fatalf("confirmation = %q (%v)", confirmation.Text, ok)
+	}
+}
+
+func TestMentionAliasAndARepositoryHandleAreBothSettled(test *testing.T) {
+	// The alias must still apply when a second handle sends the check on to the
+	// repository's users, so the second Resolve gets the aliases too.
+	composer := newComposer(test)
+	composer.client.SetMentionableUsers(testRepository, []string{"zelda-example"})
+	composer.view.mentionAliases = map[string]string{"bobby": "bob"}
+	composer.body = "cc @bobby and @zel"
+	composer.press("l", "C")
+	confirmation, ok := composer.lastConfirm()
+	if !ok || confirmation.Text != `Post comment? "cc @bob and @zelda-example"` {
+		test.Fatalf("confirmation = %q (%v)", confirmation.Text, ok)
+	}
+	if count := repositoryUsersRead(composer.client); count != 1 {
+		test.Errorf("repository users read %d times, want once", count)
+	}
+}
+
+func TestMentionAliasForSomeoneUnknownSurvivesDecliningAndComposingAgain(test *testing.T) {
+	// The settled text is kept as the draft when the question is declined, and
+	// is settled again when the editor opens on it and is saved unchanged: it
+	// must come out the same, and not be refused.
+	composer := newComposer(test)
+	composer.view.mentionAliases = map[string]string{"bobby": "stranger", "dep": "dependabot[bot]", "ali": "al"}
+	composer.body = "cc @bobby[bot] and @dep and @ali[bot]"
+	composer.press("l", "C")
+	first, ok := composer.lastConfirm()
+	const want = "cc @stranger[bot] and @dependabot[bot] and @al[bot]"
+	if !ok || first.Text != `Post comment? "`+want+`"` {
+		test.Fatalf("first confirmation = %q (%v)", first.Text, ok)
+	}
+	if got := composer.view.drafts[topLevelDraft]; got != want {
+		test.Fatalf("draft = %q, want %q", got, want)
+	}
+	// Declining is the shell dropping OnYes. The editor now answers with what it
+	// was opened on, as when the text is saved without a change.
+	composer.view.edit = func(initial string, done func(string, error) tea.Msg) tea.Cmd {
+		composer.openedOn = append(composer.openedOn, initial)
+		return func() tea.Msg { return done(initial, nil) }
+	}
+	composer.press("C")
+	if got := composer.openedOn[len(composer.openedOn)-1]; got != want {
+		test.Fatalf("the editor opened on %q, want the draft %q", got, want)
+	}
+	second, ok := composer.lastConfirm()
+	if !ok || second.Text != first.Text {
+		test.Fatalf("second confirmation = %q (%v), want %q", second.Text, ok, first.Text)
+	}
+}
+
+func TestEditedCommentIsSettledWithTheAliases(test *testing.T) {
+	// An alias for a real login changes that login in a comment being edited,
+	// and one for someone unknown is written as it is.
+	inliner := newInliner(test)
+	inliner.view.mentionAliases = map[string]string{"alice": "zelda-example", "bobby": "stranger"}
+	inliner.seed(inliner.mine(true, true))
+	inliner.toCommentOf(mineIdentifier, 0)
+	inliner.messages, inliner.body = nil, "published, cc @alice and @bobby"
+	inliner.press("e")
+	confirmation, ok := inliner.lastConfirm()
+	if !ok {
+		test.Fatal("no confirmation asked")
+	}
+	inliner.run(confirmation.OnYes)
+	if got, want := inliner.serverBody("c-mine"), "published, cc @zelda-example and @stranger"; got != want {
+		test.Errorf("body = %q, want %q", got, want)
+	}
+}

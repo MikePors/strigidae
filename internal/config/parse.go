@@ -19,11 +19,12 @@ var topLevel = buildTopLevel()
 
 func buildTopLevel() map[string]func(nodeParser *parser, node *yaml.Node, config *Config) {
 	keyParsers := map[string]func(nodeParser *parser, node *yaml.Node, config *Config){
-		"keys":     (*parser).keys,
-		"plugins":  (*parser).plugins,
-		"tabs":     (*parser).tabs,
-		"theme":    (*parser).theme,
-		"timeouts": (*parser).timeouts,
+		"keys":            (*parser).keys,
+		"mention-aliases": (*parser).mentionAliases,
+		"plugins":         (*parser).plugins,
+		"tabs":            (*parser).tabs,
+		"theme":           (*parser).theme,
+		"timeouts":        (*parser).timeouts,
 	}
 	for _, option := range options.All() {
 		keyParsers[option.Name] = func(nodeParser *parser, node *yaml.Node, config *Config) {
@@ -37,7 +38,9 @@ func buildTopLevel() map[string]func(nodeParser *parser, node *yaml.Node, config
 }
 
 var (
-	login       = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?$`)
+	login = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\[bot\])?$`)
+	// handle is what can follow "@" in a comment (see package mentions).
+	handle      = regexp.MustCompile(`^[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?$`)
 	placeholder = regexp.MustCompile(`\{[^}]*\}`)
 )
 
