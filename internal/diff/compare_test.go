@@ -38,7 +38,7 @@ func TestCompare(test *testing.T) {
 		{name: "both empty", want: nil, identical: true},
 	} {
 		test.Run(testCase.name, func(test *testing.T) {
-			comparison, err := Compare("old.go", "new.go", testCase.before, testCase.after, testCase.ignoreIndentation)
+			comparison, err := Compare(Text{Path: "old.go", FirstLine: 1, Lines: testCase.before}, Text{Path: "new.go", FirstLine: 1, Lines: testCase.after}, testCase.ignoreIndentation)
 			if err != nil {
 				test.Fatal(err)
 			}
@@ -56,7 +56,7 @@ func TestCompare(test *testing.T) {
 }
 
 func TestCompareLineNumbers(test *testing.T) {
-	comparison, err := Compare("a", "b", []string{"x", "y", "z"}, []string{"x", "z", "w"}, false)
+	comparison, err := Compare(Text{Path: "a", FirstLine: 1, Lines: []string{"x", "y", "z"}}, Text{Path: "b", FirstLine: 1, Lines: []string{"x", "z", "w"}}, false)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -78,7 +78,32 @@ func TestCompareLineNumbers(test *testing.T) {
 func TestCompareTooLarge(test *testing.T) {
 	before := strings.Split(strings.Repeat("a\n", 3000), "\n")
 	after := strings.Split(strings.Repeat("b\n", 3000), "\n")
-	if _, err := Compare("a", "b", before, after, false); !errors.Is(err, ErrCompareTooLarge) {
+	if _, err := Compare(Text{Path: "a", FirstLine: 1, Lines: before}, Text{Path: "b", FirstLine: 1, Lines: after}, false); !errors.Is(err, ErrCompareTooLarge) {
 		test.Errorf("err = %v, want ErrCompareTooLarge", err)
+	}
+}
+
+// A comparison numbers its lines as the files do, not from 1.
+func TestCompareNumbersLinesFromWhereTheyStartInTheirFiles(test *testing.T) {
+	comparison, err := Compare(
+		Text{Path: "a", FirstLine: 210, Lines: []string{"x", "y", "z"}},
+		Text{Path: "b", FirstLine: 35, Lines: []string{"x", "z", "w"}},
+		false,
+	)
+	if err != nil {
+		test.Fatal(err)
+	}
+	type numbers struct{ Old, New int }
+	var got []numbers
+	for _, line := range comparison.File.Hunks[0].Lines {
+		got = append(got, numbers{line.Old, line.New})
+	}
+	want := []numbers{{210, 35}, {211, 0}, {212, 36}, {0, 37}}
+	if difference := cmp.Diff(want, got); difference != "" {
+		test.Errorf("numbers (-want +got):\n%s", difference)
+	}
+	hunk := comparison.File.Hunks[0]
+	if hunk.OldStart != 210 || hunk.OldLines != 3 || hunk.NewStart != 35 || hunk.NewLines != 3 {
+		test.Errorf("hunk = -%d,%d +%d,%d; want -210,3 +35,3", hunk.OldStart, hunk.OldLines, hunk.NewStart, hunk.NewLines)
 	}
 }

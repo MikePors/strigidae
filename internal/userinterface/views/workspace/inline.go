@@ -226,6 +226,9 @@ func (view *View) startVisual() tea.Cmd {
 		return userinterface.Info("move onto a diff line to select lines")
 	}
 	view.focus = paneRight
+	if marker := view.keptSideMarker(); marker != "" {
+		return userinterface.Info("-- VISUAL LINE --  [count]j/k, gg/G extend, c comment, M compare with B (" + marker + "), esc cancel")
+	}
 	return userinterface.Info("-- VISUAL LINE --  [count]j/k, gg/G extend, c comment, M compare, esc cancel")
 }
 

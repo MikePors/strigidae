@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -31,8 +32,11 @@ type compareSide struct {
 
 // label names the side as path:first-last and the side its line numbers are
 // on, for the status line and the title.
-func (side compareSide) label() string {
-	lines := fmt.Sprintf("%s:%d", terminaltext.Clean(side.path), side.start)
+func (side compareSide) label() string { return side.labelFor(side.path) }
+
+// labelFor is label with shownPath in place of the side's path.
+func (side compareSide) labelFor(shownPath string) string {
+	lines := fmt.Sprintf("%s:%d", terminaltext.Clean(shownPath), side.start)
 	if side.start != side.end {
 		lines += fmt.Sprintf("-%d", side.end)
 	}
@@ -50,15 +54,46 @@ type comparison struct {
 }
 
 // title names both sides in at most width cells when it can: with whole paths,
-// else with the paths' last elements, so B's label is not the part cut off.
+// else with as few of the paths' last elements as tell the two files apart, so
+// B's label is not the part cut off.
 func (comparison *comparison) title(width int) string {
-	full := "A " + comparison.from.label() + " → B " + comparison.to.label()
+	from, to := comparison.from, comparison.to
+	full := "A " + from.label() + " → B " + to.label()
 	if ansi.StringWidth(full) <= width {
 		return full
 	}
-	from, to := comparison.from, comparison.to
-	from.path, to.path = path.Base(from.path), path.Base(to.path)
-	return "A " + from.label() + " → B " + to.label()
+	fromPath, toPath := shortenedPaths(from.path, to.path)
+	return "A " + from.labelFor(fromPath) + " → B " + to.labelFor(toPath)
+}
+
+// shortenedPaths cuts two paths to their last elements: one each when that
+// tells them apart (or they are the same file), else as many as it takes.
+func shortenedPaths(first, second string) (string, string) {
+	if first == second {
+		return path.Base(first), path.Base(second)
+	}
+	firstElements, secondElements := strings.Split(first, "/"), strings.Split(second, "/")
+	for count := 1; count < max(len(firstElements), len(secondElements)); count++ {
+		shortFirst, shortSecond := lastElements(firstElements, count), lastElements(secondElements, count)
+		if shortFirst != shortSecond {
+			return shortFirst, shortSecond
+		}
+	}
+	return first, second
+}
+
+// lastElements joins the last count elements of a path.
+func lastElements(elements []string, count int) string {
+	return strings.Join(elements[max(0, len(elements)-count):], "/")
+}
+
+// keptSideMarker says, when a side A is kept and none is on screen, which one,
+// or is empty.
+func (view *View) keptSideMarker() string {
+	if view.compareFrom == nil {
+		return ""
+	}
+	return "A kept: " + view.compareFrom.labelFor(path.Base(view.compareFrom.path))
 }
 
 // markCompareSide keeps the selection as side A, or, with A already kept, as
@@ -74,20 +109,28 @@ func (view *View) markCompareSide() tea.Cmd {
 		view.compareFrom = &side
 		return userinterface.Info("A: " + side.label() + ". Select the lines to compare it with and press M (:compare-reset forgets A)")
 	}
-	from := *view.compareFrom
-	view.compareFrom = nil
-	return view.openComparison(from, side)
+	command, opened := view.openComparison(*view.compareFrom, side)
+	if opened {
+		view.compareFrom = nil
+	}
+	return command
 }
 
-func (view *View) openComparison(from, to compareSide) tea.Cmd {
+// openComparison shows the difference from one side to another. A refused
+// comparison leaves the kept side A alone, so a smaller B can be tried.
+func (view *View) openComparison(from, to compareSide) (command tea.Cmd, opened bool) {
 	// Moved code is often indented differently, so leading and trailing white
 	// space does not count as a difference.
-	result, err := diff.Compare(from.path, to.path, from.lines, to.lines, true)
+	result, err := diff.Compare(
+		diff.Text{Path: from.path, FirstLine: from.start, Lines: from.lines},
+		diff.Text{Path: to.path, FirstLine: to.start, Lines: to.lines},
+		true,
+	)
 	if err != nil {
 		if errors.Is(err, diff.ErrCompareTooLarge) {
-			return userinterface.Info("can't compare: " + err.Error())
+			return userinterface.Info("can't compare: " + err.Error() + "; A is still kept, select fewer lines and press M"), false
 		}
-		return userinterface.Info("can't compare those lines")
+		return userinterface.Info("can't compare those lines"), false
 	}
 	pane := newDiffPane(view.theme, view.now, view.wrap)
 	view.comparing = &comparison{pane: pane, from: from, to: to}
@@ -96,9 +139,9 @@ func (view *View) openComparison(from, to compareSide) tea.Cmd {
 	pane.SetSize(view.paneWidth, view.paneHeight)
 	view.focus = paneRight
 	if result.Identical {
-		return userinterface.Info("A and B are the same, ignoring indentation (esc closes)")
+		return userinterface.Info("A and B are the same, ignoring white space at the start and end of lines (esc closes)"), true
 	}
-	return userinterface.Info("-- COMPARE -- A→B, indentation ignored; esc closes")
+	return userinterface.Info("-- COMPARE -- A→B, white space at the start and end of lines ignored; esc closes"), true
 }
 
 // configureComparison gives an open comparison the workspace's theme, keys
@@ -125,8 +168,9 @@ func (view *View) closeComparison() { view.comparing = nil }
 // pane. Keys that change file or focus, refresh or
 // open the browser are left to the workspace (handled is false); any other
 // key with focus on the comparison does nothing, since the diff it would act
-// on is out of sight. Actions from the Files pane that need the diff are
-// refused by diffHidden.
+// on is out of sight, except the workspace's actions, which are left to the
+// workspace, and searching, which is refused. An action that needs the diff is
+// refused by diffHidden with a notice, whichever pane has focus.
 func (view *View) comparisonKey(message keys.Message) (command tea.Cmd, handled bool) {
 	switch {
 	case view.diffNavigation(message):
@@ -138,6 +182,12 @@ func (view *View) comparisonKey(message keys.Message) (command tea.Cmd, handled 
 	case view.focus != paneRight:
 		return nil, false
 	case key.Matches(message, view.bind.PaneLeft, view.bind.NextFile, view.bind.PreviousFile, view.bind.FilePicker, view.globalKeys.Refresh, view.globalKeys.Open):
+		return nil, false
+	case key.Matches(message, view.globalKeys.Search, view.globalKeys.NextMatch, view.globalKeys.PreviousMatch):
+		// The search would look through the diff behind the comparison.
+		return userinterface.Info("close the comparison (esc) to search the diff"), true
+	}
+	if _, isAction := view.keyEntry(message); isAction {
 		return nil, false
 	}
 	return view.comparing.pane.Update(message), true

@@ -13,6 +13,17 @@ const maxCompareCells = 4_000_000
 // many lines to compare quickly.
 var ErrCompareTooLarge = errors.New("the two selections are too large to compare")
 
+// Text is one side of a comparison: some lines and where they sit in their
+// file.
+type Text struct {
+	// Path is the file the lines come from.
+	Path string
+	// FirstLine is the number the first of Lines has in that file, so the
+	// comparison numbers its lines as the file does.
+	FirstLine int
+	Lines     []string
+}
+
 // Comparison is the difference between two pieces of text that are not the two
 // sides of one file, such as a block of tests that moved from one file to
 // another.
@@ -30,10 +41,12 @@ type Comparison struct {
 // or end count as equal (and are shown as the line from after).
 //
 // The result is a File named after, so that language colours follow the second
-// text, with status Added because nothing lies outside its hunk. It is the
+// text, with status Added because nothing lies outside its hunk. Its old line
+// numbers are before's lines in their file and its new ones after's. It is the
 // longest-common-subsequence diff, with every line shown: a comparison has no
 // unchanged lines to leave out.
-func Compare(beforePath, afterPath string, before, after []string, ignoreIndentation bool) (Comparison, error) {
+func Compare(beforeText, afterText Text, ignoreIndentation bool) (Comparison, error) {
+	before, after := beforeText.Lines, afterText.Lines
 	keyOf := func(line string) string {
 		if ignoreIndentation {
 			return strings.TrimSpace(line)
@@ -56,7 +69,7 @@ func Compare(beforePath, afterPath string, before, after []string, ignoreIndenta
 	}
 
 	var lines []Line
-	oldNumber, newNumber := 0, 0
+	oldNumber, newNumber := beforeText.FirstLine-1, afterText.FirstLine-1
 	add := func(kind LineKind, text string) {
 		line := Line{Kind: kind, Text: text}
 		if kind != Add {
@@ -91,9 +104,13 @@ func Compare(beforePath, afterPath string, before, after []string, ignoreIndenta
 
 	// Added: like an added file's diff, the hunk holds all there is, so a
 	// viewer has no unchanged lines outside it to offer.
-	file := &File{OldPath: beforePath, NewPath: afterPath, Status: Added}
+	file := &File{OldPath: beforeText.Path, NewPath: afterText.Path, Status: Added}
 	if len(lines) > 0 {
-		file.Hunks = []Hunk{{OldStart: 1, OldLines: oldNumber, NewStart: 1, NewLines: newNumber, Lines: lines}}
+		file.Hunks = []Hunk{{
+			OldStart: beforeText.FirstLine, OldLines: oldNumber - (beforeText.FirstLine - 1),
+			NewStart: afterText.FirstLine, NewLines: newNumber - (afterText.FirstLine - 1),
+			Lines: lines,
+		}}
 	}
 	return Comparison{File: file, Identical: identical}, nil
 }

@@ -181,6 +181,11 @@ Checks only the maintainer can do, such as live verification against real GitHub
   5. Push a new commit to the pull request's branch (or use another pull request head), press `R`: the thread should show `[outdated]`, muted, after the last row of its file. Report whether that reads clearly.
   6. Make the script print an answer with terminal escapes (`\u001b[2J\u001b]0;pwned\u0007x`): the screen must not clear and the terminal title must not change.
 
+- [ ] **Compare two line selections in a real terminal** (branch `t3/diff-change-subsets`, no issue yet). The keys, notices and rendering are tested with key events and goldens, never in a real terminal against a real pull request.
+  1. Open a pull request that moves code from one file to another (tests, say). In the old file select the deleted lines with `V`, `j`…, then `M`: the status bar says `A: path:first-last (old)` and the right pane's title ends with `A kept: …`. Go to the new file, press `V`: the hint names A. Select the added lines and press `M`: the pane shows the difference, its gutter numbers are the files' own lines (check a few against GitHub's Files changed tab), and a re-indented but otherwise identical block says `A and B are the same …`.
+  2. With the comparison open, press `c`, `m`, `/`, `n` in the diff pane: each says `close the comparison (esc) to …` and changes nothing. `esc` closes it, from the Files pane too. Try two files with the same name in different directories, in a narrow terminal: the title still tells them apart.
+  3. Select two blocks of a few thousand lines each (a generated file): `M` says it is too large and keeps A; a smaller B then works. Report whether the wait before the refusal was noticeable.
+
 ## #293 — pull request marks
 
 - [ ] **Marks survive a restart, in a real terminal** (#293). The tests write to a temporary directory and render to text.

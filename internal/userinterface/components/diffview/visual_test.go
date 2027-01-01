@@ -224,3 +224,27 @@ func TestSelectedTextHoldsTheSelectedLines(test *testing.T) {
 		test.Errorf("lines = %q, want 2 lines without the diff's marker", selected.Lines)
 	}
 }
+
+func TestSelectedTextOfAnUpwardSelectionIsTheSameAsDownward(test *testing.T) {
+	downward := newModel(test, 80, 30)
+	downward.CursorDown(16)
+	downward.VisualStart()
+	if err := downward.VisualMove(1); err != nil {
+		test.Fatal(err)
+	}
+	wantSelected, _ := downward.SelectedText()
+
+	upward := newModel(test, 80, 30)
+	upward.CursorDown(17)
+	upward.VisualStart()
+	if err := upward.VisualMove(-1); err != nil {
+		test.Fatal(err)
+	}
+	gotSelected, ok := upward.SelectedText()
+	if !ok {
+		test.Fatal("no text for an upward selection")
+	}
+	if difference := cmp.Diff(wantSelected, gotSelected); difference != "" {
+		test.Errorf("selected text (-downward +upward):\n%s", difference)
+	}
+}

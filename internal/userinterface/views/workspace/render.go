@@ -203,6 +203,18 @@ func (view *View) stateBadge() string {
 // truncates anything longer). A long path is shortened from the left, so the
 // hunk progress after it stays visible.
 func (view *View) rightTitle(width int) string {
+	title := view.rightTitleWithoutKeptSide(width)
+	// A kept side A shows when it fits, so it is not forgotten and then paired
+	// with a selection it was not meant for.
+	if marker := view.keptSideMarker(); marker != "" && view.comparing == nil {
+		if suffix := "  ·  " + marker; ansi.StringWidth(title)+ansi.StringWidth(suffix) <= width {
+			return title + suffix
+		}
+	}
+	return title
+}
+
+func (view *View) rightTitleWithoutKeptSide(width int) string {
 	if view.comparing != nil {
 		return view.comparing.title(width)
 	}
