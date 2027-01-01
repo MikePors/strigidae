@@ -65,6 +65,16 @@ func WithTimeouts(timeouts userinterface.Timeouts) Option {
 	return func(view *View) { view.timeouts = timeouts }
 }
 
+// WithMentionAliases sets the handles that comments settle to a login before
+// any other rule applies (keys lower case; see config.Config.MentionAliases).
+func WithMentionAliases(aliases map[string]string) Option {
+	return func(view *View) { view.mentionAliases = aliases }
+}
+
+// MentionAliases returns the aliases the view settles @handles with, for
+// tests of the views that open it.
+func (view *View) MentionAliases() map[string]string { return view.mentionAliases }
+
 // WithClipboard sets the system clipboard tool that copy commands use besides
 // OSC 52. Without it only OSC 52 is sent.
 func WithClipboard(copier clipboard.Copier) Option {
@@ -90,10 +100,12 @@ func WithFilePane(pane FilePane) Option { return func(view *View) { view.filePan
 
 // View is the PR workspace screen.
 type View struct {
-	client     github.Client
-	timeouts   userinterface.Timeouts
-	repository github.Repository
-	number     int
+	client   github.Client
+	timeouts userinterface.Timeouts
+	// mentionAliases map a lower-case handle to the login it stands for.
+	mentionAliases map[string]string
+	repository     github.Repository
+	number         int
 
 	now              func() time.Time
 	tick             userinterface.TickFunction

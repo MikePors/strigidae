@@ -70,10 +70,11 @@ func (view *View) participants() []string {
 }
 
 // checkMentions settles the @handles of a body the editor returned before it
-// goes on. The people on the pull request settle most; only a handle none of
-// them matches makes it read the repository's mentionable users.
+// goes on. The aliases of the config settle first, then the people on the pull
+// request; the repository's mentionable users are read only when some handle
+// is neither an alias nor a full login of someone on the pull request.
 func (view *View) checkMentions(target target, body string) tea.Cmd {
-	result := mentions.Resolve(body, view.participants())
+	result := mentions.Resolve(body, view.mentionAliases, view.participants())
 	if !result.NeedsMore() {
 		return view.mentionsChecked(target, result, 0)
 	}
@@ -107,7 +108,7 @@ func (view *View) mentionableUsersLoaded(message mentionableUsersMessage) tea.Cm
 	if message.err != nil {
 		return userinterface.Error(terminaltext.SafeError(fmt.Errorf("check mentions: %w (your text is kept)", message.err)))
 	}
-	result := mentions.Resolve(message.body, view.participants(), message.logins)
+	result := mentions.Resolve(message.body, view.mentionAliases, view.participants(), message.logins)
 	return view.mentionsChecked(message.target, result, message.total-len(message.logins))
 }
 

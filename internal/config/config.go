@@ -33,6 +33,10 @@ type Config struct {
 	Keys []KeyOverride
 	// Plugins are the commands the file defines, in file order.
 	Plugins []Plugin
+	// MentionAliases map a handle written in a comment to the login it stands
+	// for. The keys are lower case (handles match without regard to case); the
+	// logins are as written in the file. Nil when the file sets none.
+	MentionAliases map[string]string
 }
 
 // Timeouts holds the optional deadline overrides of the timeouts: key.

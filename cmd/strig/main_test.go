@@ -19,8 +19,10 @@ import (
 	"github.com/MikePors/strigidae/internal/config"
 	"github.com/MikePors/strigidae/internal/github"
 	"github.com/MikePors/strigidae/internal/github/fake"
+	"github.com/MikePors/strigidae/internal/userinterface"
 	"github.com/MikePors/strigidae/internal/userinterface/keys"
 	"github.com/MikePors/strigidae/internal/userinterface/theme"
+	"github.com/MikePors/strigidae/internal/userinterface/views/workspace"
 )
 
 // harness records what run did with its injected dependencies.
@@ -365,6 +367,76 @@ func TestFirstViewUsesConfiguredTimeouts(test *testing.T) {
 				if deadline.Sub(started) < 30*time.Minute {
 					test.Errorf("load deadline is %v away, want about an hour", deadline.Sub(started))
 				}
+			}
+		})
+	}
+}
+
+// searchingClient answers every search with one pull request, so the
+// dashboard has a row to open.
+type searchingClient struct{ github.Client }
+
+func (client searchingClient) SearchPullRequests(context.Context, string, github.PageRequest) (github.Page[github.PullRequest], error) {
+	return github.Page[github.PullRequest]{Items: []github.PullRequest{{Repository: github.Repository{Owner: "o", Name: "r"}, Number: 1, Title: "t"}}}, nil
+}
+
+// collectMessages runs command and the commands batched inside it and returns
+// the messages they produced.
+func collectMessages(command tea.Cmd) []tea.Msg {
+	if command == nil {
+		return nil
+	}
+	message := command()
+	batch, ok := message.(tea.BatchMsg)
+	if !ok {
+		return []tea.Msg{message}
+	}
+	var all []tea.Msg
+	for _, inner := range batch {
+		all = append(all, collectMessages(inner)...)
+	}
+	return all
+}
+
+func TestFirstViewGivesTheWorkspaceTheMentionAliases(test *testing.T) {
+	aliases := map[string]string{"bobby": "bob-smith"}
+	tests := []struct {
+		name      string
+		dashboard bool
+	}{
+		{"pull request list", false},
+		{"dashboard", true},
+	}
+	for _, testCase := range tests {
+		test.Run(testCase.name, func(test *testing.T) {
+			client := fake.New()
+			client.SetPullRequests(github.Repository{Owner: "o", Name: "r"}, []github.PullRequest{{Repository: github.Repository{Owner: "o", Name: "r"}, Number: 1, Title: "t"}})
+			configured := config.Config{Tabs: config.Default().Tabs, MentionAliases: aliases}
+			view := firstView(application{
+				client:     searchingClient{Client: client},
+				repository: github.Repository{Owner: "o", Name: "r"},
+				dashboard:  testCase.dashboard,
+				config:     configured,
+				theme:      theme.Default(),
+			})
+			view, _ = view.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
+			for _, message := range collectMessages(view.Init()) {
+				view, _ = view.Update(message)
+			}
+			_, command := view.Update(keys.Message{Sequence: "enter"})
+			if command == nil {
+				test.Fatal("enter produced no command")
+			}
+			push, ok := command().(userinterface.PushMessage)
+			if !ok {
+				test.Fatalf("enter produced %T, want a push", command())
+			}
+			opened, ok := push.View.(*workspace.View)
+			if !ok {
+				test.Fatalf("pushed %T, want *workspace.View", push.View)
+			}
+			if diff := cmp.Diff(aliases, opened.MentionAliases()); diff != "" {
+				test.Errorf("workspace aliases (-want +got):\n%s", diff)
 			}
 		})
 	}

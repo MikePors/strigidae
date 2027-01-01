@@ -119,9 +119,9 @@ func askTerminal() (terminalpalette.Reply, error) {
 // or in one with no GitHub remote), else the repository's pull request list.
 func firstView(application application) userinterface.View {
 	if application.dashboard {
-		return dashboard.New(application.client, application.config.Tabs, application.theme, dashboard.Options{Cache: application.cache, Notice: application.notice, Timeouts: application.timeouts(), Clipboard: systemClipboard(), Open: systemBrowser().Open})
+		return dashboard.New(application.client, application.config.Tabs, application.theme, dashboard.Options{Cache: application.cache, Notice: application.notice, Timeouts: application.timeouts(), MentionAliases: application.config.MentionAliases, Clipboard: systemClipboard(), Open: systemBrowser().Open})
 	}
-	options := pullrequestlist.Options{Cache: application.cache, Timeouts: application.timeouts(), Clipboard: systemClipboard(), Open: systemBrowser().Open, CurrentBranch: application.currentBranch, Login: application.login}
+	options := pullrequestlist.Options{Cache: application.cache, Timeouts: application.timeouts(), MentionAliases: application.config.MentionAliases, Clipboard: systemClipboard(), Open: systemBrowser().Open, CurrentBranch: application.currentBranch, Login: application.login}
 	if application.blobs != nil { // a nil pointer must not become a non-nil interface
 		options.Blobs = application.blobs
 	}
